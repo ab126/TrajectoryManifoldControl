@@ -645,3 +645,37 @@ parameters to controllers.
   821 drawing objects and no embedded raster images, visually inspected the
   PDF render, and verified byte-identical regeneration with `cmp`.
   No TeX engine was available to compile the snippet.
+
+## 2026-11-29 — Part II intrinsic cart-pole MPC study
+
+- Started at `bd25e377` on main. Read Part II, equations (2)–(6), in
+  `saves/theory/Manifold_Learning_Control.pdf`. Traced the legacy dev runner,
+  normalized checkpoint and SI RK4 callback. Preserved hash-pinned baseline
+  source files and verified `scripts.validation_benchmark.verify_snapshot()`.
+- Added a shared input-first rollout objective, nonlinear quadratic and mesh
+  planners, physical cart safety checks, deterministic multistart and warm
+  starts, a common bounded fallback, and per-step diagnostics.
+  Main N=30/M=8. Both metrics use the circular angle embedding and SI versions
+  of the legacy weights. Both learned planners anchor the same seed-0
+  checkpoint (SHA-256 c3f6032f5e35b6bb36395a4eec23813ac41e44a4c72a04037b03629f5cbf4b4f).
+- Added `scripts.intrinsic_pendulum_study` preflight, manifest/dry-run,
+  execute/resume, status, pilot ETA and analyze commands. Saved results have
+  design/configuration fingerprints, runtime provenance, atomic episode
+  writes and paired-case file locks. Profiles expanded to smoke 24, pilot
+  24, primary 180, small 48 and sensitivity 78 episodes. These are planned
+  counts. The setup and exact stormtrooper commands are in
+  `docs/validation/INTRINSIC_PENDULUM.md`.
+- Verified in `control311` with `python -m pytest -q
+  tests/test_intrinsic_pendulum_study.py tests/test_inverted_pendulum_units.py
+  tests/test_canonical_behavior_control.py -k 'not tiny_deterministic_integration'`:
+  26 passed. Previously ran the single tiny paired four-step integration test
+  in the focused suite successfully through atomic storage and report
+  generation. Verified synthetic sensitivity vector PDFs and ETA/resume
+  fixtures, all CLI help/dry-run expansions and launcher bash syntax.
+- Tested real small forward/backward operations and the frozen checkpoint
+  in an isolated PyTorch 2.7.1+cu118 overlay on stormtrooper CPU and CUDA
+  devices 0–2 (GTX 1080 Ti); preflight RK4 agreement was 4.44e-16 maximum
+  absolute component discrepancy on all devices. Missing-checkpoint
+  preflight printed the repository artifact preparation command.
+- No benchmark, pilot, training, sweep or experiment worker was launched.
+  Actual study runtime and outcomes are pending user execution.
