@@ -631,3 +631,17 @@ parameters to controllers.
   Report regeneration/provenance verification completed with exit0.
 - All earlier source functions/GIF directories retained unchanged. Active grid
   not touched or queried; no controller/training experiments rerun.
+
+## 2026-11-29 — Section 3 one-step rollout figure
+
+- Checked Section 3, equation (4), and Example 5.3 in
+  `saves/theory/Manifold_Learning_Control.pdf`. Used the requested smooth
+  admissible path and a dashed ambient chord; the caption explains that only
+  the candidate plan is required to start at the measured state.
+- Added `scripts/plot_section3_rollout.py` and the PDF and LaTeX figure
+  snippet under `docs/visualization/section3/`. Regenerate from the repo root
+  with `python scripts/plot_section3_rollout.py` (NumPy and Matplotlib).
+- Checked endpoint and interior geometry, confirmed a single vector page with
+  821 drawing objects and no embedded raster images, visually inspected the
+  PDF render, and verified byte-identical regeneration with `cmp`.
+  No TeX engine was available to compile the snippet.

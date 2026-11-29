@@ -1,0 +1,19 @@
+% Place after the definition of J_N^f in Section 3.
+% Requires graphicx and amsfonts (or amssymb). Adjust the PDF path as needed.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{docs/visualization/section3/one_step_rollout.pdf}
+  \caption{The one-step trajectory manifold \(\mathfrak{B}_1^+\) for
+    \(x_1=2(1-u_0^2)x_0\). Each point \((u_0,x_0,x_1)\) represents an
+    entire rollout consisting of the input, the initial state, and the
+    resulting state. The highlighted slice fixes the measured initial state
+    \(x_0=\bar{x}=1\) for the candidate plan \(\mathbf{w}=(1,1,0)\).
+    The arrow follows the admissible path
+    \(\gamma(s)=(t,t,2t(1-t^2))\), with \(t=1-s\) and \(0\leq s\leq 1\),
+    toward the reference \(\mathbf{w}_{\mathrm{ref}}=(0,0,0)\).
+    Only the starting plan must lie in the measured-state slice, so
+    \(\gamma\) can leave the slice while satisfying the dynamics
+    throughout. The dashed straight chord leaves the manifold between
+    the two endpoints.}
+  \label{fig:one-step-rollout-manifold}
+\end{figure}
