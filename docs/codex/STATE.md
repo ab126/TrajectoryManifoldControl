@@ -1,4 +1,26 @@
-# Current checkpoint — 2026-11-29
+# Current checkpoint — 2026-12-02
+
+- Objective: audit the user-launched full known-model primary run and verify
+  whether it can resume on stormtrooper's GPUs. No episode was launched.
+- Verified `saves/intrinsic-mpc/known-primary` with the study status command
+  and per-episode environment metadata. At audit time, 46 of 180 episodes
+  were saved, zero were running and 134 were pending. All saved episodes
+  were regulation cases, including 22 complete pairs and two partial pairs.
+  The last result was written December 1 at 03:52 UTC.
+- The run used all three GTX 1080 Ti GPUs with one PyTorch CPU thread per
+  process. Saved episodes by CUDA index were 23, 12 and 11. Reconstructed
+  episode timing overlaps on `cuda:0` indicate duplicate assignment on that
+  device. The stop reason is unverified.
+- Resume was checked without starting episodes. The frozen source hashes
+  matched, and the existing `saves/intrinsic-mpc/venv-cu118/bin/python`
+  interpreter passed a small forward/backward probe on all three cards
+  and matched the saved runtime fingerprint.
+- Next action: user may launch one `resume` worker per GPU against the same
+  primary directory. The runner skips completed episodes and restarts any
+  unfinished episode from its saved initial state. No blocker was observed.
+  The user's pre-existing working-tree edit to `AGENTS.md` was preserved.
+
+## Previous implementation checkpoint — 2026-11-29
 
 - Objective and completion: delivered the Part II finite-horizon mesh objective,
   matched nonlinear quadratic and intrinsic receding-horizon controllers,

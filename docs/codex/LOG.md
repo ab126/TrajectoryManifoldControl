@@ -679,3 +679,25 @@ parameters to controllers.
   preflight printed the repository artifact preparation command.
 - No benchmark, pilot, training, sweep or experiment worker was launched.
   Actual study runtime and outcomes are pending user execution.
+
+## 2026-12-02 — Audit and GPU resume instructions for user-launched primary run
+
+- Checked main at `1ee63986` and ran `python -m
+  scripts.intrinsic_pendulum_study status --output saves/intrinsic-mpc/known-primary`
+  with the existing CUDA overlay. The manifest and episode hashes validated.
+  Status reported 46/180 complete, 0 running and 134 pending. All 46 are
+  regulation episodes. There are 22 complete pairs, with regulation IDs 22
+  and 23 each missing one arm. Last saved episode was 2026-12-01 03:52 UTC.
+- Saved environment metadata records one PyTorch CPU thread per process and
+  CUDA episode counts of 23, 12 and 11 on devices 0, 1 and 2. Reconstructed
+  episode intervals overlap on `cuda:0`, and 12 CUDA 0 results lack a line
+  in the three visible worker logs. The exact launch sequence and stop
+  reason remain unverified. No study or GPU compute processes were active
+  at the audit.
+- Verified the frozen source hashes and the existing PyTorch 2.7.1+cu118
+  runtime fingerprint. Ran one small float64 forward/backward preflight
+  per GPU. No closed-loop episode was launched or resumed.
+- The user can resume in the same output directory with exactly one worker
+  on each of `cuda:0`, `cuda:1` and `cuda:2`. Completed episodes are skipped,
+  and unfinished episodes restart at episode granularity. The local
+  `AGENTS.md` edit was left outside this handoff commit.
