@@ -118,3 +118,90 @@ def test_reacher_installed_coordinates():
             np.testing.assert_allclose(observation[4:6], target, rtol=0, atol=1e-12)
             np.testing.assert_allclose(observation[-2:], fingertip - target, rtol=0, atol=1e-12)
             observation, *_ = env.step(np.array([.3, -.2], dtype=env.action_space.dtype))
+
+
+def test_coverage_stratification_and_tuning_split():
+    from scripts.gymnasium_study import coverage_design
+    from scripts.gymnasium_tuning import DIAGNOSTIC, TRAIN, TUNING
+    from collections import Counter
+
+    seeds = seed_plan("full")
+    sets = [*seeds["train"], seeds["validation"], seeds["evaluation"], TRAIN, DIAGNOSTIC, TUNING]
+    assert len(set().union(*sets)) == sum(map(len, sets))
+    for task in TASKS.values():
+        coverage = coverage_design(task.control, seeds["evaluation"], 4)
+        assert sorted(Counter(tuple(case["cell"]) for case in coverage["cases"].values()).values()) == [3] * 16
+        for case in coverage["cases"].values():
+            for coordinate, cell, edges in zip(case["coordinates"], case["cell"], coverage["edges"]):
+                assert edges[cell] <= coordinate < edges[cell + 1]
+
+
+@pytest.mark.parametrize("key", ["mountaincar", "reacher"])
+def test_four_paired_arms_and_pure_tmc(key):
+    from dataclasses import asdict
+    from src.gym_tmc import TMCConfig
+
+    pytest.importorskip("gymnasium")
+    if key == "reacher":
+        pytest.importorskip("mujoco")
+    task = replace(TASKS[key], steps=4)
+    cfg = asdict(TMCConfig(4, 2, 8, 2, 2, .001, 5.))
+    methods = ("tmc_quadratic", "tmc_intrinsic", "zero", "lqr")
+    settings = {method: cfg for method in methods[:2]}
+    case = {"coordinates": np.mean(task.control.bounds, axis=1).tolist(), "cell": [0, 0]}
+    with task.make() as env:
+        model = fit(collect(env, task, [21, 22], 5, task.control), SMALL, 0)
+        episodes = [evaluate(env, task, model, SMALL, method, 99, control=task.control, case=case,
+                             settings=settings) for method in methods]
+        assert all(ep["states"][0] == episodes[0]["states"][0] for ep in episodes)
+        assert all(ep["reset_context"] == episodes[0]["reset_context"] for ep in episodes)
+        assert [ep["solve_count"] for ep in episodes] == [2, 2, 0, 0]
+        assert all(not ep["solver_failed"] for ep in episodes)
+        assert all(np.abs(ep["actions"]).max() <= 1 for ep in episodes)
+        assert not np.any(episodes[2]["actions"])
+
+
+def test_intrinsic_loss_uses_free_interior_nodes():
+    import torch
+    from src.gym_tmc import BehaviorTMC, TMCConfig
+    class IdentityTransition(torch.nn.Module):
+        x_dim = 2
+        u_dim = 1
+
+        def forward(self, x, u):
+            return x
+
+    gym = pytest.importorskip("gymnasium")
+    box = gym.spaces.Box(-1., 1., (1,), np.float32)
+    task = TASKS["mountaincar"]
+    cfg = TMCConfig(4, 2, 8, 2, 2, .001, 5., mesh=2)
+    start = torch.tensor([0., 0.])
+    args = (IdentityTransition(), task.control, task.weights, np.array([.4, 0.]), np.zeros(1), box, cfg)
+    chord = BehaviorTMC(*args, "quadratic", 0)
+    mesh = BehaviorTMC(*args, "intrinsic", 0)
+    direct = chord.costs(start, torch.zeros(1, 2))
+    optimal_straight_path = mesh.costs(start, torch.zeros(1, 6))
+    bent = mesh.costs(start, torch.tensor([[0., 0., 0., 0., 1., 0.]]))
+    torch.testing.assert_close(direct, optimal_straight_path)
+    assert bent.item() > direct.item()
+
+
+def test_coverage_counts_and_media_selection():
+    from scripts.gymnasium_replay import select_cases
+    from scripts.gymnasium_report import coverage_counts
+
+    design = {"methods": {"tmc_intrinsic": "Intrinsic", "zero": "Zero"},
+              "coverage": {"edges": [[0, 1, 2], [0, 1, 2]]}}
+    rows = [
+        dict(method="tmc_intrinsic", success=1, fit=0, seed=1, x_cell=0, y_cell=1, confirmation_step=8),
+        dict(method="tmc_intrinsic", success=1, fit=1, seed=1, x_cell=0, y_cell=1, confirmation_step=4),
+        dict(method="tmc_intrinsic", success=0, fit=0, seed=2, x_cell=1, y_cell=1, closest_tracking=.04),
+        dict(method="zero", success=0, fit=0, seed=1, x_cell=0, y_cell=1, closest_tracking=.2),
+    ]
+    counts = coverage_counts(rows, design)
+    np.testing.assert_array_equal(counts["tmc_intrinsic"][0], [[0, 0], [2, 0]])
+    np.testing.assert_array_equal(counts["tmc_intrinsic"][1], [[0, 0], [2, 1]])
+    cases = select_cases(rows, design["methods"])
+    assert [(method, result, row["fit"], row["seed"]) for method, result, row in cases] == [
+        ("tmc_intrinsic", "success", 1, 1), ("tmc_intrinsic", "failure", 0, 2), ("zero", "failure", 0, 1),
+    ]

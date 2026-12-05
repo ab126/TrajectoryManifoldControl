@@ -4,6 +4,8 @@ from typing import Callable
 
 import numpy as np
 
+from src.gym_control_tasks import ControlTask, MOUNTAIN_CAR_CONTROL, REACHER_CONTROL
+
 
 def identity(observation):
     return observation
@@ -32,10 +34,12 @@ class Task:
     reset_context: Callable = lambda state: {}
     extra_packages: tuple[str, ...] = ()
 
-    def make(self):
+    control: ControlTask | None = None
+
+    def make(self, *, render_mode=None):
         import gymnasium as gym
 
-        env = gym.make(self.env_id, render_mode=None)
+        env = gym.make(self.env_id, render_mode=render_mode)
         box = env.action_space
         if (not isinstance(box, gym.spaces.Box) or len(box.shape) > 1
                 or not np.issubdtype(box.dtype, np.floating)
@@ -94,7 +98,7 @@ TASKS = {
         "Native goal position and velocity condition", 1, 200,
         (ErrorMetric("Position (Gym units)", lambda x: x[..., 0:1]),
          ErrorMetric("Velocity (Gym units/step)", lambda x: x[..., 1:2])),
-        threshold=0.,
+        threshold=0., control=MOUNTAIN_CAR_CONTROL,
     ),
     "reacher": Task(
         "Reacher-v5", (0.,) * 8 + (1., 1.), reacher_reference,
@@ -103,6 +107,6 @@ TASKS = {
         (ErrorMetric("Fingertip Euclidean error (cm)", lambda x: 100 * (x[..., -2:] + x[..., 4:6])),
          ErrorMetric("Fingertip-to-target vector Euclidean error (cm)", lambda x: 100 * x[..., -2:])),
         threshold=2., reset_context=lambda x: {"target_xy_m": x[4:6].tolist()},
-        extra_packages=("mujoco", "mujoco-core", "imageio"),
+        extra_packages=("mujoco", "mujoco-core", "imageio"), control=REACHER_CONTROL,
     ),
 }

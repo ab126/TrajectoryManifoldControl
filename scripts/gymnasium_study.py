@@ -18,6 +18,8 @@ from src.gym_systems import TASKS, native_action
 
 ROOT = Path(__file__).resolve().parents[1]
 METHODS = {"zero": "Zero input", "learned_mpc": "Learned quadratic CEM MPC"}
+TMC_METHODS = {"tmc_quadratic": "TMC · quadratic chord", "tmc_intrinsic": "TMC · intrinsic mesh",
+               "zero": "Zero input", "lqr": "Local LQR"}
 HIDDEN = (64, 64)
 BATCH_SIZE = 128
 LEARNING_RATE = .002
@@ -25,6 +27,8 @@ ACTION_HOLD = 8
 ACTION_WEIGHT = .0001
 TERMINAL_FACTOR = 5
 DESIGN_SOURCES = ("scripts/gymnasium_study.py", "src/gym_systems.py", "src/manifold_control.py")
+TMC_SOURCES = ("src/gym_tmc.py", "src/gym_control_tasks.py", "scripts/gymnasium_tuning.py")
+TMC_SETTINGS = ROOT / "docs/validation/gymnasium_tmc_settings.json"
 
 
 @dataclass(frozen=True)
@@ -40,17 +44,21 @@ class Budget:
 
 
 PROFILES = {"pilot": Budget(20, 4, 200, 12, 32, 2, 2, 1),
-            "full": Budget(160, 24, 2000, 24, 128, 4, 20, 3)}
+            "smoke": Budget(32, 4, 120, 0, 0, 0, 4, 1),
+            "full": Budget(400, 32, 3200, 0, 0, 0, 48, 3)}
 
 
 def seed_plan(profile):
     budget = PROFILES[profile]
-    evaluation_start = {"pilot": 200000, "full": 300000}[profile]
+    train_start, validation_start, evaluation_start = {
+        "pilot": (0, 100000, 200000), "smoke": (700000, 720000, 730000),
+        "full": (800000, 820000, 830000),
+    }[profile]
     return {
-        "train": [list(range(i * 1000, i * 1000 + budget.train_episodes))
+        "train": [list(range(train_start + i * 1000, train_start + i * 1000 + budget.train_episodes))
                   for i in range(budget.fits)],
-        "initialization": list(range(budget.fits)),
-        "validation": list(range(100000, 100000 + budget.validation_episodes)),
+        "initialization": list(range(train_start, train_start + budget.fits)),
+        "validation": list(range(validation_start, validation_start + budget.validation_episodes)),
         "evaluation": list(range(evaluation_start, evaluation_start + budget.evaluation_seeds)),
     }
 
@@ -85,17 +93,23 @@ def writer(path):
         yield
 
 
-def collect(env, task, seeds, steps):
+def collect(env, task, seeds, steps, control=None):
     import numpy as np
     import torch
 
     episodes = []
     for seed in seeds:
         rng = np.random.default_rng(seed)
-        observation, _ = env.reset(seed=seed)
+        if control is None:
+            observation, _ = env.reset(seed=seed)
+            hold = ACTION_HOLD
+        else:
+            bounds = np.asarray(control.bounds)
+            observation = control.reset(env, seed, rng.uniform(bounds[:, 0], bounds[:, 1]))
+            hold = int(rng.choice([1, 4, 8, 20]))
         states, actions = [task.encode(observation)], []
         for step in range(steps):
-            if step % ACTION_HOLD == 0:
+            if step % hold == 0:
                 action = rng.uniform(-1., 1., env.action_space.low.size)
             observation, _, terminated, truncated, _ = env.step(native_action(env.action_space, action))
             states.append(task.encode(observation))
@@ -107,7 +121,7 @@ def collect(env, task, seeds, steps):
     return episodes
 
 
-def fit(train, budget, seed):
+def fit(train, budget, seed, observer=None):
     import torch
     from src.manifold_control import DataDrivenTransition
 
@@ -118,12 +132,16 @@ def fit(train, budget, seed):
     model = DataDrivenTransition(x.shape[1], u.shape[1], HIDDEN)
     model.fit_scaling(x, u, y)
     optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
-    for _ in range(budget.updates):
+    if observer is not None:
+        observer(model, 0, x, u, y)
+    for update in range(1, budget.updates + 1):
         idx = torch.randint(len(x), (BATCH_SIZE,))
         residual = (model(x[idx], u[idx]) - y[idx]) / model.dx_std
         optimizer.zero_grad()
         residual.square().mean().backward()
         optimizer.step()
+        if observer is not None and (update % 400 == 0 or update == budget.updates):
+            observer(model, update, x, u, y)
     return model.eval()
 
 
@@ -134,7 +152,8 @@ def validate(model, episodes, horizon, metrics):
 
     results = []
     with torch.no_grad():
-        for h in dict.fromkeys((1, horizon)):
+        horizons = (horizon,) if isinstance(horizon, int) else horizon
+        for h in dict.fromkeys((1, *horizons)):
             decoder = CanonicalBehaviorDecoder(model, h)
             predicted, persistent, measured = [], [], []
             for states, actions in episodes:
@@ -159,18 +178,31 @@ def validate(model, episodes, horizon, metrics):
     return results
 
 
-def evaluate(env, task, decoder, budget, method, seed):
+def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=None, settings=None):
     import numpy as np
     import torch
     from src.manifold_control import DataDrivenCEMSolver
 
-    observation, _ = env.reset(seed=seed)
+    if control is None:
+        observation, _ = env.reset(seed=seed)
+    else:
+        observation = control.reset(env, seed, case["coordinates"])
     state = task.encode(observation)
     reference = task.reference(env, state)
     context = task.reset_context(state)
     started = time.perf_counter()
-    solver = None
-    if method == "learned_mpc":
+    solver, policy = None, None
+    if method.startswith("tmc_") or method == "lqr":
+        from src.gym_tmc import BehaviorTMC, TMCConfig, make_lqr
+        target, hold = control.reference(env.unwrapped, state)
+        if method == "lqr":
+            with task.make() as linearization_env:
+                policy = make_lqr(linearization_env.unwrapped, control, target, hold, env.action_space)
+        else:
+            cfg = TMCConfig(**settings[method])
+            policy = BehaviorTMC(decoder, control, task.weights, target, hold,
+                                 env.action_space, cfg, method.removeprefix("tmc_"), seed)
+    elif method == "learned_mpc":
         q = torch.diag(torch.tensor(task.weights, dtype=torch.float32))
         solver = DataDrivenCEMSolver(
             decoder, q, ACTION_WEIGHT * torch.eye(decoder.u_dim, dtype=q.dtype),
@@ -184,8 +216,15 @@ def evaluate(env, task, decoder, budget, method, seed):
     states, tracking = [state.tolist()], [task.tracking(state, reference)]
     actions, rewards, goal_samples = [], [], []
     warm, hit, streak = None, None, 0
+    ended_by_solver = terminated = truncated = False
     for step in range(1, task.steps + 1):
         applied = np.zeros(env.action_space.shape, dtype=env.action_space.dtype)
+        if policy is not None:
+            try:
+                applied = policy(step - 1, state)
+            except FloatingPointError:
+                ended_by_solver = True
+                break
         if solver is not None:
             plan = solver.solve(torch.tensor(state, dtype=q.dtype), warm)
             if not plan.finite:
@@ -208,17 +247,20 @@ def evaluate(env, task, decoder, budget, method, seed):
     return dict(seed=seed, method=method, reset_context=context, reference=reference.tolist(),
                 states=states, tracking=tracking, actions=actions, rewards=rewards,
                 goal_samples=goal_samples, success_step=hit, terminated=bool(terminated),
-                truncated=bool(truncated), study_cap_reached=step == task.steps,
+                truncated=bool(truncated), study_cap_reached=len(actions) == task.steps,
+                solver_failed=ended_by_solver, case=case,
+                solve_count=getattr(policy, "solve_count", 0),
                 elapsed_seconds=time.perf_counter() - started)
 
 
-def manifest_for(name, profile, env, task, budget, seeds):
+def manifest_for(name, profile, env, task, budget, seeds, control, settings):
     box = env.action_space
     observation, _ = env.reset(seed=seeds["train"][0][0])
     python_packages = ("torch", "numpy", "scipy", "cvxpy", "gymnasium", "matplotlib", *task.extra_packages)
-    return dict(
-        schema=1, system=name, profile=profile, environment=task.env_id, budget=asdict(budget),
-        methods=METHODS, seeds=seeds, device="cpu", torch_threads=1,
+    design = dict(
+        schema=1 if control is None else 2,
+        system=name, profile=profile, environment=task.env_id, budget=asdict(budget),
+        methods=METHODS if control is None else TMC_METHODS, seeds=seeds, device="cpu", torch_threads=1,
         task=dict(weights=list(task.weights), success=task.success_description, dwell=task.dwell,
                   cap=task.steps, native_limit=env.spec.max_episode_steps,
                   tracking_label=task.tracking_label, threshold=task.threshold,
@@ -235,6 +277,25 @@ def manifest_for(name, profile, env, task, budget, seeds):
         python=sys.version.split()[0],
         source_hashes={file: digest(ROOT / file) for file in DESIGN_SOURCES},
     )
+    if control is not None:
+        design["planner"] = settings
+        design["source_hashes"].update({file: digest(ROOT / file) for file in TMC_SOURCES})
+        design["coverage"] = coverage_design(control, seeds["evaluation"], 4 if profile == "full" else 2)
+        design["training"]["action_hold"] = [1, 4, 8, 20]
+    return design
+
+
+def coverage_design(control, seeds, bins):
+    import numpy as np
+
+    edges = [np.linspace(low, high, bins + 1) for low, high in control.bounds]
+    cases = {}
+    for index, seed in enumerate(seeds):
+        i, j = divmod(index % (bins * bins), bins)
+        random = np.random.default_rng(seed)
+        coordinates = [float(random.uniform(axis[k], axis[k + 1])) for axis, k in zip(edges, (i, j))]
+        cases[str(seed)] = dict(cell=[i, j], coordinates=coordinates)
+    return dict(labels=list(control.labels), edges=[axis.tolist() for axis in edges], cases=cases)
 
 
 def provenance():
@@ -256,9 +317,11 @@ def run(path, name, profile):
 
     torch.set_num_threads(1)
     task, budget, seeds = TASKS[name], PROFILES[profile], seed_plan(profile)
+    control = task.control if profile != "pilot" else None
+    settings = read_json(TMC_SETTINGS)[name] if control is not None else None
     path.mkdir(parents=True, exist_ok=True)
     with writer(path), task.make() as env:
-        design = manifest_for(name, profile, env, task, budget, seeds)
+        design = manifest_for(name, profile, env, task, budget, seeds, control, settings)
         origin = provenance()
         manifest_path = path / "manifest.json"
         if manifest_path.exists():
@@ -280,7 +343,7 @@ def run(path, name, profile):
                 model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
             else:
                 started = time.perf_counter()
-                train = collect(env, task, train_seeds, task.steps)
+                train = collect(env, task, train_seeds, task.steps, control)
                 collected = time.perf_counter()
                 model = fit(train, budget, seeds["initialization"][index])
                 temp = checkpoint.with_suffix(".pt.tmp")
@@ -295,16 +358,19 @@ def run(path, name, profile):
             validation = folder / "validation.json"
             if not validation.exists():
                 started = time.perf_counter()
-                held_out = collect(env, task, seeds["validation"], task.steps)
-                scores = validate(model.eval(), held_out, budget.horizon, task.error_metrics)
+                held_out = collect(env, task, seeds["validation"], task.steps, control)
+                horizons = sorted({cfg["horizon"] for cfg in settings.values()}) if settings else [budget.horizon]
+                scores = validate(model.eval(), held_out, horizons, task.error_metrics)
                 save_json(validation, dict(metrics=scores, elapsed_seconds=time.perf_counter() - started,
                                            **checkpoint_id, **origin))
-            decoder = CanonicalBehaviorDecoder(model.eval(), budget.horizon)
+            decoder = CanonicalBehaviorDecoder(model.eval(), budget.horizon) if control is None else model.eval()
             for seed in seeds["evaluation"]:
-                for method in METHODS:
+                for method in design["methods"]:
                     target = episode_path(folder, method, seed)
                     if not target.exists():
-                        episode = evaluate(env, task, decoder, budget, method, seed)
+                        case = design["coverage"]["cases"][str(seed)] if control is not None else None
+                        episode = evaluate(env, task, decoder, budget, method, seed,
+                                           control=control, case=case, settings=settings)
                         save_json(target, dict(episode, **checkpoint_id, **origin))
                         print(f"{name} fit {index} {method} seed {seed} saved", flush=True)
         from scripts.gymnasium_report import report
@@ -313,7 +379,8 @@ def run(path, name, profile):
 
 def status(path, name, profile):
     planned = path / "manifest.json"
-    design = read_json(planned)["design"] if planned.exists() else {"seeds": seed_plan(profile), "methods": METHODS}
+    default_methods = METHODS if profile == "pilot" else TMC_METHODS
+    design = read_json(planned)["design"] if planned.exists() else {"seeds": seed_plan(profile), "methods": default_methods}
     evaluation = design["seeds"]["evaluation"]
     methods = design["methods"]
     fits = len(design["seeds"]["train"])
@@ -339,16 +406,24 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--report-only", action="store_true")
     mode.add_argument("--status", action="store_true")
+    mode.add_argument("--tune", action="store_true", help="run the separate offline controller tuning sweep")
+    parser.add_argument("--render", action="store_true", help="render selected saved traces during report prep")
+
     args = parser.parse_args()
+    if args.render and not args.report_only:
+        parser.error("--render requires --report-only")
     for key in selected_systems(args.system):
         path = args.output / args.profile / key
         try:
-            if args.status:
+            if args.tune:
+                from scripts.gymnasium_tuning import tune
+                tune(args.output / key, key)
+            elif args.status:
                 status(path, key, args.profile)
             elif args.report_only:
                 from scripts.gymnasium_report import report
                 with writer(path):
-                    report(path)
+                    report(path, render=args.render)
             else:
                 run(path, key, args.profile)
         except (OSError, ValueError, ImportError) as exc:

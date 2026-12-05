@@ -1,0 +1,54 @@
+{
+  "mountaincar": {
+    "tmc_quadratic": {
+      "horizon": 52,
+      "knots": 8,
+      "population": 48,
+      "iterations": 4,
+      "replan": 5,
+      "action_weight": 4e-05,
+      "terminal_factor": 16.0,
+      "mesh": 2,
+      "interior_scale": 0.35,
+      "wave_starts": true
+    },
+    "tmc_intrinsic": {
+      "horizon": 52,
+      "knots": 8,
+      "population": 48,
+      "iterations": 4,
+      "replan": 5,
+      "action_weight": 4e-05,
+      "terminal_factor": 16.0,
+      "mesh": 2,
+      "interior_scale": 0.35,
+      "wave_starts": true
+    }
+  },
+  "reacher": {
+    "tmc_quadratic": {
+      "horizon": 6,
+      "knots": 6,
+      "population": 48,
+      "iterations": 4,
+      "replan": 1,
+      "action_weight": 0.0003,
+      "terminal_factor": 16.0,
+      "mesh": 2,
+      "interior_scale": 0.3,
+      "wave_starts": true
+    },
+    "tmc_intrinsic": {
+      "horizon": 6,
+      "knots": 6,
+      "population": 48,
+      "iterations": 4,
+      "replan": 1,
+      "action_weight": 0.0003,
+      "terminal_factor": 16.0,
+      "mesh": 2,
+      "interior_scale": 0.3,
+      "wave_starts": true
+    }
+  }
+}

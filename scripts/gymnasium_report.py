@@ -28,6 +28,9 @@ def read_results(path, design):
                 ep = read_json(target)
                 if (ep["seed"], ep["method"], ep["checkpoint_sha256"]) != (seed, method, checkpoint):
                     raise ValueError(f"Episode metadata mismatch in {target}")
+                case = ep.get("case")
+                if "coverage" in design and case != design["coverage"]["cases"][str(seed)]:
+                    raise ValueError(f"Initial state design mismatch in {target}")
                 reset = (ep["states"][0], ep["reset_context"], ep["reference"])
                 if initial is not None and reset != initial:
                     raise ValueError(f"Unpaired reset in {folder} for seed {seed}")
@@ -35,19 +38,24 @@ def read_results(path, design):
                 actions = np.array(ep["actions"])
                 trace = np.array(ep["tracking"])
                 hit = ep["success_step"]
+                has_actions = len(actions) > 0
                 rows.append(dict(
                     fit=index, seed=seed, method=method, success=int(hit is not None),
                     confirmation_step=hit, capped_steps=cap if hit is None else hit,
                     elapsed_steps=len(actions), episode_return=sum(ep["rewards"]),
                     effort=float(np.square(actions).sum()), final_tracking=trace[-1],
-                    closest_tracking=float(np.min(np.abs(trace[1:]))),
-                    peak_action=float(np.max(np.abs(actions))),
+                    closest_tracking=float(np.min(np.abs(trace[1:] if has_actions else trace))),
+                    peak_action=float(np.max(np.abs(actions))) if has_actions else 0.,
                     bound_fraction=float(np.mean(
                         np.isclose(actions, design["task"]["action_low"], rtol=0, atol=1e-6)
-                        | np.isclose(actions, design["task"]["action_high"], rtol=0, atol=1e-6))),
+                        | np.isclose(actions, design["task"]["action_high"], rtol=0, atol=1e-6))) if has_actions else 0.,
                     terminated=int(ep["terminated"]), truncated=int(ep["truncated"]),
                     study_cap_reached=int(ep["study_cap_reached"]), seconds=ep["elapsed_seconds"],
                 ))
+                if case is not None:
+                    rows[-1].update(x_cell=case["cell"][0], y_cell=case["cell"][1],
+                                    initial_x=case["coordinates"][0], initial_y=case["coordinates"][1],
+                                    solver_failed=int(ep["solver_failed"]), solves=ep["solve_count"])
                 traces.append((method, trace, actions, hit))
     return rows, traces, validation, training
 
@@ -63,8 +71,8 @@ def plot_tracking(path, design, traces):
     fig, (tracking, action) = plt.subplots(2, 1, figsize=(8.4, 6.2), sharex=True)
     methods = design["methods"]
     alpha = .8 if len(traces) <= 8 else .26
-    for method, label in methods.items():
-        color = "C0" if method == "zero" else "C1"
+    for color_index, (method, label) in enumerate(methods.items()):
+        color = f"C{color_index}"
         tracking.plot([], [], color=color, label=label)
         for arm, values, actions, hit in traces:
             if arm != method:
@@ -72,8 +80,9 @@ def plot_tracking(path, design, traces):
             tracking.plot(values, color=color, alpha=alpha, lw=1.35)
             if hit is not None:
                 tracking.scatter(hit, values[hit], color=color, s=14, zorder=3)
-            action.plot(np.arange(1, len(actions) + 1), np.linalg.norm(actions, axis=1),
-                        color=color, alpha=alpha, lw=1.1)
+            if len(actions):
+                action.plot(np.arange(1, len(actions) + 1), np.linalg.norm(actions, axis=1),
+                            color=color, alpha=alpha, lw=1.1)
     tracking.axhline(design["task"]["threshold"], ls="--", color=".35", lw=1)
     tracking.set(ylabel=design["task"]["tracking_label"], title=design["environment"])
     tracking.legend(loc="best")
@@ -85,11 +94,60 @@ def plot_tracking(path, design, traces):
     plt.close(fig)
 
 
+def coverage_counts(rows, design):
+    x, y = design["coverage"]["edges"]
+    matrices = {}
+    for method in design["methods"]:
+        success = np.zeros((len(y) - 1, len(x) - 1), dtype=int)
+        completed = np.zeros_like(success)
+        for row in rows:
+            if row["method"] == method:
+                cell = row["y_cell"], row["x_cell"]
+                success[cell] += row["success"]
+                completed[cell] += 1
+        matrices[method] = success, completed
+    return matrices
+
+
+def plot_coverage(path, design, rows):
+    from matplotlib.colors import BoundaryNorm
+    from matplotlib.ticker import MaxNLocator
+
+    coverage = design["coverage"]
+    x, y = map(np.asarray, coverage["edges"])
+    labels = coverage["labels"]
+    matrices = coverage_counts(rows, design)
+    largest = max(int(count.max()) for _, count in matrices.values())
+    cmap = plt.get_cmap("viridis", largest + 1)
+    norm = BoundaryNorm(np.arange(-.5, largest + 1.5), cmap.N)
+    fig, axes = plt.subplots(2, 2, figsize=(10, 7.3), layout="constrained", sharex=True, sharey=True)
+    table = []
+    for ax, (method, (success, completed)) in zip(axes.flat, matrices.items(), strict=True):
+        image = ax.pcolormesh(x, y, success, cmap=cmap, norm=norm, edgecolors="white", linewidth=.6)
+        ax.set(title=design["methods"][method], xticks=x, yticks=y)
+        for j, i in np.ndindex(success.shape):
+            won, count = int(success[j, i]), int(completed[j, i])
+            ax.text((x[i] + x[i + 1]) / 2, (y[j] + y[j + 1]) / 2, f"{won}/{count}",
+                    color="black" if won >= .55 * largest else "white", ha="center", va="center")
+            table.append(dict(method=method, x_low=x[i], x_high=x[i+1], y_low=y[j], y_high=y[j+1],
+                              successful=won, observed=count))
+    bar = fig.colorbar(image, ax=axes, shrink=.82, label="Successful fit × reset-seed trials")
+    bar.locator = MaxNLocator(integer=True)
+    bar.update_ticks()
+    fig.supxlabel(labels[0])
+    fig.supylabel(labels[1])
+    fig.suptitle(f"{design['environment']} · Convergence coverage")
+    fig.savefig(path / "coverage.png", dpi=170)
+    fig.savefig(path / "coverage.pdf", metadata={"CreationDate": None, "ModDate": None})
+    plt.close(fig)
+    write_csv(path / "coverage.csv", table)
+
+
 def mean(rows, key):
     return float(np.mean([row[key] for row in rows]))
 
 
-def report(path):
+def report(path, *, render=False):
     manifest = read_json(path / "manifest.json")
     design = manifest["design"]
     task = design["task"]
@@ -97,6 +155,8 @@ def report(path):
     budget = design["budget"]
     rows, traces, validation, training = read_results(path, design)
     plot_tracking(path, design, traces)
+    if "coverage" in design:
+        plot_coverage(path, design, rows)
     write_csv(path / "episodes.csv", rows)
     write_csv(path / "validation.csv", validation)
 
@@ -115,6 +175,15 @@ def report(path):
         "| Mean squared effort | Mean wall time (s) | Terminated | Truncated | Reached cap |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
+    if "coverage" in design:
+        position = lines.index(next(line for line in lines if line.startswith("| Controller")))
+        lines[position:position] = [
+            "![Convergence coverage](coverage.png)", "",
+            "[Vector PDF](coverage.pdf) · [Per-cell counts](coverage.csv)", "",
+            "Cell annotations give successes/observed fit × reset-seed trials. Initial coordinates are "
+            "sampled inside each cell with a separate reset seed. All arms share the same initial state "
+            "and target within each pair.", "",
+        ]
     groups = {}
     for method, label in design["methods"].items():
         group = groups[method] = [row for row in rows if row["method"] == method]
@@ -126,11 +195,15 @@ def report(path):
             f"| {mean(group, 'seconds'):.3f} | {sum(r['terminated'] for r in group)} "
             f"| {sum(r['truncated'] for r in group)} | {sum(r['study_cap_reached'] for r in group)} |"
         )
-    paired = [right["capped_steps"] - left["capped_steps"]
-              for left, right in zip(groups["zero"], groups["learned_mpc"], strict=True)]
+    lines += ["", "Mean paired differences in capped steps relative to zero input"]
+    for method, group in groups.items():
+        if method == "zero":
+            continue
+        paired = [right["capped_steps"] - left["capped_steps"]
+                  for left, right in zip(groups["zero"], group, strict=True)]
+        lines.append(f"- {design['methods'][method]} {np.mean(paired):+.2f} steps")
     lines += [
-        "", f"Mean paired difference in capped steps (MPC minus zero input) was {np.mean(paired):+.2f}. "
-        "Effort sums squared native action components over recorded steps. Episode wall time covers "
+        "", "Effort sums squared native action components over recorded steps. Episode wall time covers "
         "controller setup and stepping after reset.", "",
         "![Tracking and action trajectories](tracking.png)", "",
         "| Controller | Mean closest post-action tracking value (absolute) | Mean peak action component (absolute) "
@@ -164,6 +237,28 @@ def report(path):
         "checkpoint, its checksum, validation results and raw trajectories.", "",
     ]
     if budget["fits"] > 1:
-        lines += ["Evaluation seeds are crossed with fits. The repeated zero-input trials at each reset "
-                  "are dependent, so the pooled counts and paired mean are descriptive.", ""]
+        lines += ["Evaluation seeds are crossed with fits. Baseline trials repeated at each reset "
+                  "are dependent, so the pooled counts and paired means are descriptive.", ""]
+    if "coverage" in design:
+        failures = sum(row["solver_failed"] for row in rows)
+        lines += [f"Solver failures that stopped an episode without a fallback action: {failures}.", ""]
+    if render:
+        from scripts.gymnasium_replay import render_cases
+        render_cases(path, design, rows)
+    selection = path / "media" / "cases.json"
+    if selection.exists():
+        lines += ["## Native simulator replays", "",
+                  "Each arm uses its fastest confirmed success and closest unsuccessful trial when available.", ""]
+        cases = read_json(selection)
+        for case in cases:
+            label = design["methods"][case["method"]]
+            lines.append(f"- {label} · {case['result']} · fit {case['fit']}, seed {case['seed']} "
+                         f"[GIF](media/{case['gif']}) · [MP4](media/{case['mp4']}) "
+                         f"· [Trajectory](media/{case['trajectory']})")
+        available = {(case["method"], case["result"]) for case in cases}
+        for method, label in design["methods"].items():
+            missing = [result for result in ("success", "failure") if (method, result) not in available]
+            if missing:
+                lines.append(f"- {label} · no replayable " + " or ".join(missing) + " case")
+        lines.append("")
     (path / "REPORT.md").write_text("\n".join(lines))
