@@ -1,3 +1,17 @@
+# Gymnasium benchmark checkpoint — 2026-12-05
+
+- Objective: integrate the Gymnasium tasks and verify a new headless pilot on
+  stormtrooper, then prepare an unlaunched full campaign.
+- Ported the archived code onto branch `gymnasium-benchmark` from
+  `e522e082`. Imported the archive under `saves/gymnasium-pilot-import`.
+- Used CPU PyTorch from `control311` with an isolated simulator venv under
+  `saves/gymnasium-venv`. Verified installed Reacher target and fingertip
+  coordinates against MuJoCo body centres. The targeted and existing
+  regression selection passed 50 tests.
+- Source, tests and instructions are ready for the first commit. Next, run
+  the two-task pilot and verify report generation and resumability before
+  merging. The full campaign remains for the user to launch.
+
 # Current checkpoint — 2026-12-05
 
 - Objective and completion: verified the user-run known-model primary MPC study
