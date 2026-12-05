@@ -723,3 +723,33 @@ parameters to controllers.
   pages, visually inspected plot layouts, and compared byte-identical rebuilds.
   No closed-loop simulation was launched.
 - Included the staged `AGENTS.md` edit in this commit at the user's request.
+
+## 2026-12-05 — Gymnasium benchmark and verified stormtrooper pilot
+
+- Checked the clean starting `main` at `e522e082` on stormtrooper. Extracted
+  `saves/gymnasium-pilot.zip` to `saves/gymnasium-pilot-import`. The candidate's
+  files were absent and its handoff hunks conflicted with newer cart-pole
+  reporting. Applied the benchmark files on `gymnasium-benchmark` and left
+  `AGENTS.md` untouched.
+- Integrated `scripts.gymnasium_study`, `scripts.gymnasium_report` and the
+  task registry in source commit `aa1e51da`. Installed Gymnasium 1.4.0 and
+  MuJoCo 4.1.0 in a system-site-packages venv under `saves/gymnasium-venv`.
+  Verified Reacher's target and relative fingertip coordinates directly
+  against body centres at reset and after stepping.
+- Ran the headless `--system all --profile pilot` into
+  `saves/gymnasium-stormtrooper-2026-12-05`. Four episodes per system
+  completed in 6.8 seconds process wall time. All four arms had 0/2
+  successes. Mountain Car ended at the 200-step study cap. Reacher ended
+  at the 50-step study cap and native truncation. Recorded per-task
+  held-out errors, effort, return, wall time and tracking traces.
+- Ran `python -m pytest -q` on `test_gymnasium_study`,
+  `test_canonical_behavior_control`, `test_intrinsic_pendulum_study`,
+  `test_inverted_pendulum_units`, `test_validation_metrics` and
+  `test_validation_report` under the benchmark venv. 50 passed in 8.66 s
+  on the committed source. Independently verified paired resets, goal
+  and ending flags, provenance checksums and decoded both PNG figures.
+- Verified `--status`, exact preservation of all 16 inputs on a completed
+  restart, replay of only a missing episode on a disposable copy and
+  byte-identical `--report-only` from saved JSON without checkpoints or
+  simulator/PyTorch imports. Full profile status showed 0/120 episodes
+  per system and the full campaign was left for the user to launch.

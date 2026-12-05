@@ -1,39 +1,27 @@
-# Gymnasium benchmark checkpoint — 2026-12-05
-
-- Objective: integrate the Gymnasium tasks and verify a new headless pilot on
-  stormtrooper, then prepare an unlaunched full campaign.
-- Ported the archived code onto branch `gymnasium-benchmark` from
-  `e522e082`. Imported the archive under `saves/gymnasium-pilot-import`.
-- Used CPU PyTorch from `control311` with an isolated simulator venv under
-  `saves/gymnasium-venv`. Verified installed Reacher target and fingertip
-  coordinates against MuJoCo body centres. The targeted and existing
-  regression selection passed 50 tests.
-- Source, tests and instructions are ready for the first commit. Next, run
-  the two-task pilot and verify report generation and resumability before
-  merging. The full campaign remains for the user to launch.
-
 # Current checkpoint — 2026-12-05
 
-- Objective and completion: verified the user-run known-model primary MPC study
-  and created the four-page illustrated results PDF at
-  `docs/validation/INTRINSIC_PENDULUM_RESULTS.pdf`. The report builder is
-  `python -m scripts.report_intrinsic_pendulum_primary`.
-- Data: `saves/intrinsic-mpc/known-primary` has all 180 episodes and 90 pairs,
-  zero pending. Manifest fingerprint `6fad2337d00919a6…`; workers record
-  revisions `1ee63986` and `eb975a82` with matching frozen design.
-  Rebuilt underlying analysis and vector plots from saved results.
-- Verified primary outcome: quadratic settled 8/90, intrinsic 2/90, all
-  in regulation. Mean paired intrinsic-minus-quadratic cutoff score was
-  +0.899 s (95% stratified bootstrap interval +0.308 to +1.512 s).
-  Every episode met both pole tolerances over the final second, while
-  170 exceeded cart-position tolerance in that window. This latter
-  diagnostic is descriptive.
-- Report documents force effort, tracking, timing, iteration cap rates,
-  the one joint intrinsic fallback/safety episode, and prespecified traces.
-  The known sensitivity and frozen learned-model comparisons have no saved
-  outcomes. Those comparisons remain the next experimental steps if requested.
-- Verification: independent raw-trace scoring confirmed counts and effect,
-  PDF renders were visually inspected, the four pages are vector, and two
-  rebuilds were byte-identical. No simulation or worker was launched.
-- This handoff includes the user-provided `AGENTS.md` edit. No other local
-  changes are part of this task.
+- Objective completed: integrate the two-system Gymnasium benchmark, verify
+  its stormtrooper pilot and prepare an unlaunched full campaign.
+- Started on clean `main` at `e522e082`. Imported the pilot archive under
+  `saves/gymnasium-pilot-import`. Its handoff patch was stale. Ported the
+  benchmark files and preserved the handoff history and `AGENTS.md`.
+- Implemented selectable tasks, canonical learned quadratic CEM MPC and
+  zero input, held-out persistence comparisons, paired resets, checkpoint
+  provenance, atomic resume and saved-result reports. The source commit
+  used in the pilot is `aa1e51da`. Launch instructions and interpretation
+  are in `docs/validation/GYMNASIUM.md`.
+- Stormtrooper pilot output is `saves/gymnasium-stormtrooper-2026-12-05/pilot`.
+  Both arms scored 0/2 on each system. Reacher fingertip RMSE was 3.30 cm
+  at one step and 13.72 cm at 12 steps. Mountain Car position RMSE was
+  0.000231 and 0.00812 Gym units at the same horizons.
+- Verified 50 tests, both figures and reports, successful complete/partial
+  restart, and byte-identical report-only generation. Runtime used Python
+  3.11.17 and CPU PyTorch 2.14.1 via `saves/gymnasium-venv` with optional
+  Gymnasium and MuJoCo installed in that venv.
+- No uncommitted tracked changes or technical blockers at handoff. The
+  user can launch the full profile at `saves/gymnasium-campaign`. Status
+  showed 0/120 controller episodes per system. Full runtime and outcomes
+  remain unverified. The rough serial planning estimate is 17 minutes.
+
+The previous primary cart-pole results, report provenance and verification
+are recorded in the earlier 2026-12-05 `LOG.md` entry.

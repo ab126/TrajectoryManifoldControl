@@ -90,3 +90,59 @@ action widths. Compatible action spaces are finite floating-point scalar or
 vector Boxes containing zero. The adapter maps flat normalized planner
 commands to the Box shape and dtype. The task has no controller-specific
 fields, so it can also serve a future Part II objective.
+
+## Verified stormtrooper pilot
+
+The run under `saves/gymnasium-stormtrooper-2026-12-05/pilot/` completed in
+6.8 seconds of process wall time using Python 3.11.17, CPU PyTorch 2.14.1,
+Gymnasium 1.4.0 and MuJoCo 4.1.0. It used source revision `aa1e51da`.
+The archived pilot was prior evidence. The new run independently reproduced
+its 0/2 counts in each arm on each system. Both Mountain Car arms reached
+the 200-step study cap on both trials. Both Reacher arms reached the 50-step
+cap and Gymnasium truncated them.
+
+| System | MPC success | Zero input success | Mean MPC native return | Mean zero native return |
+|---|---:|---:|---:|---:|
+| MountainCarContinuous-v0 | 0/2 | 0/2 | −19.307 | 0.000 |
+| Reacher-v5 | 0/2 | 0/2 | −86.487 | −18.998 |
+
+- **Mountain Car.** The learned transition beat persistence at 12 steps
+  (position RMSE 0.0081 versus 0.1405 Gym units). The MPC actions hit a
+  bound on 86% of steps, and the closest approaches still fell short by
+  0.50 and 0.65 Gym units. The tracking traces show repeated swings.
+  A 12-step optimizer with a position-only running state cost may struggle
+  to plan a swing-up that initially moves away from the flag. The pilot
+  cannot attribute the outcome to horizon, objective, search, or
+  prediction errors under closed-loop actions.
+- **Reacher.** MPC briefly got within 2.60 and 7.50 cm, then both traces
+  moved away from the target. Held-out fingertip RMSE was 3.30 cm at one
+  step and 13.72 cm at 12 steps, versus 6.13 and 22.31 cm for persistence.
+  The learned errors exceed the 2 cm success tolerance, so prediction
+  accuracy is a plausible contributor. The held-out random-action
+  results and pilot traces do not establish causality. The MPC's lower
+  native return includes the environment's action penalties.
+
+To regenerate the verified pilot reports from saved results:
+
+```bash
+python -m scripts.gymnasium_study --system all --profile pilot --output saves/gymnasium-stormtrooper-2026-12-05 --report-only
+```
+
+Each system subdirectory contains `REPORT.md`, `tracking.png`, `episodes.csv`
+and `validation.csv`. A complete restart preserved all saved input hashes
+and modification times. A restart in a disposable copy replayed only the
+missing episode. Report-only reproduced both systems' reports, figures and
+CSVs byte-for-byte without weights or simulator and PyTorch imports.
+
+### Full-campaign runtime estimate
+
+The full profile schedules 3 fits and 120 controller episodes per system,
+including 60 learned-MPC episodes. Budget roughly **17 minutes serially**
+on stormtrooper. The pilot averaged 0.789 s per Mountain Car MPC episode
+and 0.203 s per Reacher MPC episode, with every episode running to its cap.
+Multiplying those means by 60 and by the 16-fold increase in
+`horizon × population × iterations` gives roughly 16 minutes of MPC time.
+Scaling per-fit training, collection and validation by update or episode
+counts adds roughly another minute. Actual cost can differ with batched
+inference, early termination and host load. The full profile has zero
+completed jobs and remains unlaunched.
