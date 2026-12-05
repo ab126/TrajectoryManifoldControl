@@ -29,7 +29,7 @@ Maintain repository-level continuity across Codex sessions.
   - Remaining blockers
   - Specific next actions
 - Add a dated summary to LOG.md.
-- Provide a concise human-readable handoff summary.
+- Provide a concise human-readable handoff summary, use figures and visuals wherever possible.
 
 ### Safety and Git
 - Never store credentials, tokens, passwords, or private

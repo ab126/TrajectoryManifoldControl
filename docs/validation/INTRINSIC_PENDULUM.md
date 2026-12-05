@@ -1,5 +1,9 @@
 # Part II intrinsic MPC on the repository cart-pole
 
+[Illustrated known-model primary results](INTRINSIC_PENDULUM_RESULTS.pdf).
+Rebuild from the analyzed primary run with
+`python -m scripts.report_intrinsic_pendulum_primary`.
+
 The study asks whether intrinsic MPC settles the physical cart-pole more often or
 sooner under matched prediction dynamics and constraints, and what that costs
 in force and computation. The nominal known-model comparison is primary. The

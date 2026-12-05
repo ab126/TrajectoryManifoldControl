@@ -701,3 +701,25 @@ parameters to controllers.
   on each of `cuda:0`, `cuda:1` and `cuda:2`. Completed episodes are skipped,
   and unfinished episodes restart at episode granularity. The local
   `AGENTS.md` edit was left outside this handoff commit.
+
+## 2026-12-05 — Completed primary known-model study report
+
+- `status` verified all 180 episodes complete, 0 running, 0 pending under the
+  existing manifest. Case provenance records `1ee63986` and `eb975a82`.
+  Sensitivity and small manifests had no results, and no learned run directory
+  was present. Smoke and pilot were excluded from primary inference.
+- Regenerated `saves/intrinsic-mpc/known-primary/report/` with the study
+  `analyze` command. Created a four-page vector PDF with a reproducible
+  `scripts/report_intrinsic_pendulum_primary.py` builder and added a link to
+  the study protocol.
+- Quadratic settled 8/90 versus intrinsic 2/90. All successes were in
+  regulation. Intrinsic minus quadratic mean cutoff-limited time was +0.899 s,
+  95% bootstrap CI +0.308 to +1.512 s. Intrinsic had lower squared effort in
+  72/90 pairs, with higher median tracking error in each stratum. The report
+  qualifies timing given shared-device overlap and unequal iteration-cap rates.
+- Independently recomputed the primary endpoint from all saved traces.
+  All 180 met final-second pole angle and angular-speed tolerances, while 170
+  exceeded cart position tolerance in that window. Checked four vector PDF
+  pages, visually inspected plot layouts, and compared byte-identical rebuilds.
+  No closed-loop simulation was launched.
+- Included the staged `AGENTS.md` edit in this commit at the user's request.
