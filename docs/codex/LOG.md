@@ -753,3 +753,7 @@ parameters to controllers.
   byte-identical `--report-only` from saved JSON without checkpoints or
   simulator/PyTorch imports. Full profile status showed 0/120 episodes
   per system and the full campaign was left for the user to launch.
+- Fast-forwarded local `main` with the verified integration and pilot
+  documentation. Automatic approval review rejected pushing private
+  source to `origin/main` because it required explicit destination
+  authorization. No remote branch was updated.
