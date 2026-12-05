@@ -49,3 +49,24 @@ the campaign seeds. If revisiting an optimizer, use a new tuning directory,
 record the revision and split, and never select from pilot, smoke, or full
 evaluation results. Different winning settings can confound attribution to
 the loss, so comparisons between frozen arms describe whole controllers.
+
+## Verified offline selection
+
+The completed stormtrooper sweep is under
+`saves/gymnasium-tmc-tuning-v2/{mountaincar,reacher}/`. Both systems use
+the same winning settings for their two losses. Source hashes from both
+systems' final tuning manifests matched the integration source.
+
+| System | Selected horizon | Quadratic success | Intrinsic success | Held-out endpoint RMSE, learned / persistence |
+|---|---:|---:|---:|---|
+| Mountain Car | 52 | 2/16 | 1/16 | Position at 52 steps 0.0372 / 0.4359 Gym units |
+| Reacher | 6 | 15/16 | 13/16 | Fingertip at 6 steps 2.82 / 15.79 cm |
+
+Mountain Car training RMSE fell from 1.045 to 0.359 over 62,733
+transitions. Its one-step position RMSE reached 0.000734 Gym units,
+while the longer rollout curves varied across updates. Reacher training
+RMSE fell from 0.895 to 0.122 over 16,000 transitions. Its one-step
+fingertip RMSE reached 0.57 cm. The six-step error remained above the
+2 cm tolerance. These curves document learning progress. The Mountain Car
+tuning outcomes show continued difficulty reaching the native goal with
+either loss. The frozen settings are a choice among the evaluated candidates.

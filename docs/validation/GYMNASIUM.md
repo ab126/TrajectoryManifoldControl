@@ -41,3 +41,16 @@ figure and CSVs without loading models or simulators. Add `--render` to
 replay saved actions and export the chosen trajectory JSON, GIF and MP4.
 The historical CEM pilot is stored under
 `saves/gymnasium-stormtrooper-2026-12-05/pilot/`.
+
+## Runtime estimate
+
+Budget **about 7 minutes of serial CPU time** from measured offline TMC
+timings, plus media export. The original stormtrooper pilot gives a more
+conservative **18-minute** budget. Its 0.789 s Mountain Car and 0.203 s
+Reacher MPC means, scaled to 144 episodes per TMC arm by replans per
+episode, horizon, population, iterations and mesh nodes, give 17 minutes
+of planning. The tuned measurements extrapolate to 6.3 minutes
+at both episode caps. Allow roughly another minute for fitting, validation
+and reporting. Batched candidate and mesh inference is cheaper than
+linear work scaling. Campaign timing depends on CPU load and episode
+lengths.
