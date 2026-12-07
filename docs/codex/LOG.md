@@ -800,3 +800,22 @@ parameters to controllers.
   serial estimate is 18 minutes from old pilot rollout-work scaling.
   Revised offline timings extrapolate to roughly 7 minutes with fitting
   and reports, plus media export. The prior push blocker still applies.
+
+## 2026-12-07 — Full Gymnasium TMC campaign report
+
+- On stormtrooper, local `main` started clean at `f68dc2d5`. Verified
+  `--status` returned 576/576 episodes, three fits and 144/144 matched
+  groups per system. The existing coverage artifacts and media indices
+  were present when inspected.
+- Regenerated the system reports with `python -m scripts.gymnasium_study
+  --system all --profile full --output saves/gymnasium-tmc-full --report-only`.
+  The command exited 0. No episodes were rerun. The original reported
+  permission error was not reproduced or diagnosed.
+- Wrote `saves/gymnasium-tmc-full/full/REPORT.md` with key outcomes, both
+  coverage figures, matched comparisons and links to the media. Verified
+  all report links, raw episode resets and count consistency. The four
+  arms' success counts were 51/35/0/51 and 141/94/0/111. Mountain Car
+  quadratic TMC and LQR succeeded on the same 51 trials. Reacher quadratic
+  TMC succeeded on 33 trials that LQR missed, and LQR succeeded on the
+  other three trials. Opened all 14 GIF/MP4 pairs and checked that their
+  JSON matches the original episodes. No source code changed.

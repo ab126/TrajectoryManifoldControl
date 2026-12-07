@@ -1,28 +1,22 @@
-# Current checkpoint — 2026-12-05
+# Current checkpoint — 2026-12-07
 
-- Objective completed: tune standalone quadratic and intrinsic Gymnasium
-  TMC offline, prepare four-arm validation, and verify coverage reporting
-  and native simulator media. Started from clean local `main` at
-  `930333b6` on stormtrooper. Implementation is `cdb4da7d` on
-  `gymnasium-tmc`, with launch details in `docs/validation/GYMNASIUM.md`.
-- The final offline sweep at `saves/gymnasium-tmc-tuning-v2` used 320
-  exploratory, 32 diagnostic and 16 paired tuning resets per system.
-  Both objectives use the same frozen settings within a system. Quadratic
-  and intrinsic tuning successes were 2/16 and 1/16 on Mountain Car and
-  15/16 and 13/16 on Reacher. These are development results.
-- The independent four-arm smoke run at
-  `saves/gymnasium-tmc-smoke-2026-12-05` completed all 32 episodes.
-  Verified 61 tests, coverage PDF/PNG, native GIF/MP4 for 11 selected
-  episodes, paired resets, complete and partial resume, and byte-identical
-  report regeneration without model weights or simulator imports.
-- The full profile remains unlaunched at `saves/gymnasium-tmc-full`.
-  Status showed 0/576 episodes per system. Next action is user launch.
-  Budget approximately 7 minutes serial compute based on the new timing
-  and 18 minutes conservatively from the older pilot, plus media export.
-  Full outcomes and runtime remain unverified.
-- The local work is committed. The unresolved remote blocker is the
-  earlier auto-review requirement for explicit authorization to push
-  private source to `origin/main`. No new remote update was attempted.
+- Completed the user-requested human-readable report on stormtrooper.
+  Combined report: `saves/gymnasium-tmc-full/full/REPORT.md`. Each system
+  has a detailed report, coverage PDF/PNG, CSVs and native media in its
+  subdirectory.
+- The user-launched full campaign ran revision `f68dc2d5`. Verified 576/576
+  episodes and 144/144 matched controller groups per system, all 16 coverage
+  cells carrying nine trials per arm, and no solver failures. Success counts
+  in quadratic/intrinsic/zero/LQR order were 51/35/0/51 on Mountain Car and
+  141/94/0/111 on Reacher, out of 144 per arm.
+- Regenerated both system summaries with `--report-only`, verified the
+  combined report's relative links, and opened all 14 existing replay
+  GIF/MP4 pairs. Verified the replay JSON files match the source episodes.
+  No simulations were rerun and no permission changes were needed.
+- The reported permission error did not recur in report-only mode. Its
+  original source remains unverified. The existing replay outputs were
+  complete, so no new rendering was needed. No remaining report work.
+- No source changes or uncommitted tracked edits. The prior explicit
+  authorization requirement for pushing to `origin/main` still applies.
 
-The earlier CEM pilot, archived import and cart-pole results are recorded
-in previous entries of `docs/codex/LOG.md`.
+Earlier design, tuning and verification are recorded in `docs/codex/LOG.md`.
