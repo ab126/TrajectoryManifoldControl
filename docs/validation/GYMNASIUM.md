@@ -5,6 +5,7 @@ mesh loss, zero input and local discrete LQR. The full design uses three
 independent models and 48 paired resets per system. See the
 [tuning policy](GYMNASIUM_TUNING.md) and [validation policy](GYMNASIUM_VALIDATION.md)
 for the frozen design, convergence criteria and extension points.
+See the [TMC debugging report](TMC_DEBUGGING.md) for diagnostic logging and follow-up experiments.
 
 ## Stormtrooper commands
 

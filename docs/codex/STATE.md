@@ -20,3 +20,16 @@
   authorization requirement for pushing to `origin/main` still applies.
 
 Earlier design, tuning and verification are recorded in `docs/codex/LOG.md`.
+
+## Follow-up debugging discussion
+
+- Added `docs/validation/TMC_DEBUGGING.md` and linked it from the launch
+  guide. Audited saturation and dwell, then reconstructed model error under
+  applied inputs from all 576 TMC episode traces and the six checkpoints.
+- Key diagnostics: failed Mountain Car quadratic trials averaged 96.7%
+  saturated action samples versus 46.3% on successes. Two of three Reacher
+  quadratic failures lasted exactly four samples within 2 cm. These are
+  descriptive signals. Proposed next work is opt-in per-replan logging and
+  matched larger-search and simulator-scored ablations on development seeds.
+- This was an analysis and documentation task. No controller or logging
+  implementation changed and no new simulator trials were launched.

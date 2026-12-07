@@ -819,3 +819,19 @@ parameters to controllers.
   TMC succeeded on 33 trials that LQR missed, and LQR succeeded on the
   other three trials. Opened all 14 GIF/MP4 pairs and checked that their
   JSON matches the original episodes. No source code changed.
+
+## 2026-12-07 — TMC failure diagnostics discussion
+
+- Inspected the saved full traces, checkpoint architecture and CEM solver.
+  The hard failure flag counts episodes with no finite plan. The runner
+  does not persist the selected plans, intrinsic interior nodes or
+  per-iteration search diagnostics.
+- Verified saturation and goal dwell against 576 saved TMC episodes.
+  Batched CPU reconstruction from the six frozen checkpoints computed
+  per-episode endpoint RMSE using measured states at replans and applied
+  action windows through the configured horizon. The report records
+  denominators for shortened Mountain Car windows. No simulations reran.
+- Added `docs/validation/TMC_DEBUGGING.md` with a logging schema proposal,
+  discriminating tests for bounds, modeling, solver, objective and data
+  limits, and a phased plan for follow-up compute. Linked it from
+  `docs/validation/GYMNASIUM.md`. Checked relative links and Git diff.
