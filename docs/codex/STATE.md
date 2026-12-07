@@ -39,11 +39,24 @@ Earlier design, tuning and verification are recorded in `docs/codex/LOG.md`.
 - New smoke and full Gymnasium runs save per-replan compressed diagnostics,
   training and validation datasets, and per-system `DIAGNOSTICS.md`.
   Repeatable `--probe-seed` enables candidate capture and simulator replay
-  of each winning plan. See `docs/validation/GYMNASIUM.md` and the renamed
-  `docs/validation/TMC_DEBUGGING-Dec07.md`.
+  of each winning plan. See `docs/validation/gymnasium/GYMNASIUM.md` and
+  `docs/validation/gymnasium/TMC_DEBUGGING-Dec07.md`.
 - Verified 63 tests, identical states/actions/rewards/outcomes across all
   32 smoke episodes, 157 fixed-plan replays, dataset and sidecar hashes,
   resume without writes, and report-only regeneration. Artifacts are at
   `saves/gymnasium-tmc-diagnostics-verified`. The full campaign was not rerun.
 - Included the user's staged AGENTS.md commit convention and report rename.
-  The user authorized the push on this turn.
+  Pushed that integration to `origin/main` as `1a625c16`.
+
+## Gymnasium system model documentation
+
+- Created the Mountain Car and Reacher system reports in
+  `docs/validation/gymnasium/` with native GIFs from the completed
+  campaign. Checked Gymnasium's official pages, the upstream 1.4.0 source
+  and the locally installed simulator. Moved the Gymnasium docs and
+  frozen settings into the same directory.
+- Verified 24 tests, both GIFs, all local documentation links, and a fresh
+  32-episode two-system smoke run from the relocated settings. The old
+  report-only workflow still uses saved manifests. Resume for older
+  manifests uses their original source revision because of the runner
+  hash guard. No full runs were rerun. No further report work remains.

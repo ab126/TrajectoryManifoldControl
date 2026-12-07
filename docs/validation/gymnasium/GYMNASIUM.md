@@ -7,6 +7,11 @@ independent models and 48 paired resets per system. See the
 for the frozen design, convergence criteria and extension points.
 See the [TMC debugging report](TMC_DEBUGGING-Dec07.md) for diagnostic logging and follow-up experiments.
 
+## System models
+
+- [Continuous Mountain Car](MOUNTAIN_CAR.md)
+- [Reacher](REACHER.md)
+
 ## Stormtrooper commands
 
 Use the existing CPU environment. If recreating it, install the simulator
@@ -75,3 +80,6 @@ Full evaluation seeds are 830000–830047. Use a fresh output path when
 changing the diagnostic design, and repeat the same probe flags on resume.
 Candidate capture and simulator forks are limited to the selected seeds.
 The previous report-only command also works for runs saved before diagnostics.
+To resume a campaign started before this documentation move, use its original
+code revision. Resume checks the recorded runner hash, which changed when
+the frozen settings moved.

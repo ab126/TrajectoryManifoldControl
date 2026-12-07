@@ -851,3 +851,21 @@ parameters to controllers.
   the previous smoke. Verified 157 plan probes, checksums, no-op resume,
   diagnostics summaries and report-only regeneration. 63 focused and
   regression tests passed. No full campaign was rerun.
+
+## 2026-12-07 — Gymnasium model reports and documentation layout
+
+- Moved the Gymnasium guide, tuning and validation policies, debugging
+  report and frozen settings JSON into `docs/validation/gymnasium/`.
+  Updated the README and runner settings path. The controller settings
+  and dynamics code kept their previous values.
+- Documented both plants, spaces, bounds, reset distributions, rewards
+  and success definitions. Used the official Farama documentation and
+  checked against the Gymnasium 1.4.0 source and local installation,
+  including Mountain Car goal velocity and Reacher's 0.02 s step and
+  elbow limits. Replayed saved successful fit trajectories to generate
+  native 37-frame and nine-frame GIFs and visually checked them.
+- 24 focused tests passed and a fresh two-system smoke run in
+  `saves/gymnasium-docs-move-smoke` completed all 32 episodes with the
+  moved settings. Verified internal doc links. The settings path change
+  updates the runner source fingerprint. The guide describes older
+  version-pinned resume. No full validation simulations were rerun.

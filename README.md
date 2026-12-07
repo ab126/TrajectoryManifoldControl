@@ -18,7 +18,7 @@ The learned decoder maps `q` to `w`, passes the measured initial state and propo
 - `src/manifold_control.py`: generic trajectory decoder, learned transition model, manifold solvers, and data-driven MPC implementations.
 - `scripts/run_inverted_pendulum_mc.py`: end-to-end data collection, training, evaluation, and closed-loop simulation entry point.
 - `scripts/intrinsic_pendulum_study.py`: paired intrinsic and quadratic nonlinear MPC on the cart-pole. See the [study protocol and stormtrooper launch commands](docs/validation/INTRINSIC_PENDULUM.md).
-- `scripts/gymnasium_study.py` runs the Mountain Car and Reacher benchmark. See the [protocol, pilot results and campaign commands](docs/validation/GYMNASIUM.md).
+- `scripts/gymnasium_study.py` runs the Mountain Car and Reacher benchmark. See the [protocol, pilot results and campaign commands](docs/validation/gymnasium/GYMNASIUM.md).
 - `manifold_control.ipynb`: primary notebook for inspecting data coverage, training, prediction errors, solver diagnostics, closed-loop results, and animations.
 - `src/inverted_pendulum.py`: current simulated plant and numerical integration utilities.
 - `tests/`: unit and regression tests for trajectory packing, decoder behavior, data splitting, bounds, units, and controller solvers.

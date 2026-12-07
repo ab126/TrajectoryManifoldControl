@@ -29,7 +29,7 @@ TERMINAL_FACTOR = 5
 DESIGN_SOURCES = ("scripts/gymnasium_study.py", "src/gym_systems.py", "src/manifold_control.py")
 TMC_SOURCES = ("src/gym_tmc.py", "src/gym_control_tasks.py", "scripts/gymnasium_tuning.py",
                "scripts/gymnasium_diagnostics.py")
-TMC_SETTINGS = ROOT / "docs/validation/gymnasium_tmc_settings.json"
+TMC_SETTINGS = ROOT / "docs/validation/gymnasium/gymnasium_tmc_settings.json"
 
 
 @dataclass(frozen=True)
