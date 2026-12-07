@@ -27,7 +27,8 @@ ACTION_HOLD = 8
 ACTION_WEIGHT = .0001
 TERMINAL_FACTOR = 5
 DESIGN_SOURCES = ("scripts/gymnasium_study.py", "src/gym_systems.py", "src/manifold_control.py")
-TMC_SOURCES = ("src/gym_tmc.py", "src/gym_control_tasks.py", "scripts/gymnasium_tuning.py")
+TMC_SOURCES = ("src/gym_tmc.py", "src/gym_control_tasks.py", "scripts/gymnasium_tuning.py",
+               "scripts/gymnasium_diagnostics.py")
 TMC_SETTINGS = ROOT / "docs/validation/gymnasium_tmc_settings.json"
 
 
@@ -178,7 +179,7 @@ def validate(model, episodes, horizon, metrics):
     return results
 
 
-def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=None, settings=None):
+def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=None, settings=None, diagnostics=None, capture_candidates=False):
     import numpy as np
     import torch
     from src.manifold_control import DataDrivenCEMSolver
@@ -201,7 +202,8 @@ def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=Non
         else:
             cfg = TMCConfig(**settings[method])
             policy = BehaviorTMC(decoder, control, task.weights, target, hold,
-                                 env.action_space, cfg, method.removeprefix("tmc_"), seed)
+                                 env.action_space, cfg, method.removeprefix("tmc_"), seed,
+                                 diagnostics=diagnostics, capture_candidates=capture_candidates)
     elif method == "learned_mpc":
         q = torch.diag(torch.tensor(task.weights, dtype=torch.float32))
         solver = DataDrivenCEMSolver(
@@ -244,13 +246,19 @@ def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=Non
         goal_samples.append(goal)
         if terminated or truncated:
             break
+    elapsed = time.perf_counter() - started
+    if diagnostics is not None:
+        from scripts.gymnasium_diagnostics import annotate, check_replays
+        annotate(task, diagnostics, states, actions, goal_samples, cfg.replan, reference)
+        if capture_candidates:
+            check_replays(task, control, case, seed, states, actions, diagnostics)
     return dict(seed=seed, method=method, reset_context=context, reference=reference.tolist(),
                 states=states, tracking=tracking, actions=actions, rewards=rewards,
                 goal_samples=goal_samples, success_step=hit, terminated=bool(terminated),
                 truncated=bool(truncated), study_cap_reached=len(actions) == task.steps,
                 solver_failed=ended_by_solver, case=case,
                 solve_count=getattr(policy, "solve_count", 0),
-                elapsed_seconds=time.perf_counter() - started)
+                elapsed_seconds=elapsed)
 
 
 def manifest_for(name, profile, env, task, budget, seeds, control, settings):
@@ -311,17 +319,23 @@ def episode_path(folder, method, seed):
     return folder / f"{method}-{seed}.json"
 
 
-def run(path, name, profile):
+def run(path, name, profile, probe_seeds=()):
     import torch
+    from scripts.gymnasium_diagnostics import save_data, save_trace
     from src.manifold_control import CanonicalBehaviorDecoder, DataDrivenTransition
 
     torch.set_num_threads(1)
     task, budget, seeds = TASKS[name], PROFILES[profile], seed_plan(profile)
     control = task.control if profile != "pilot" else None
     settings = read_json(TMC_SETTINGS)[name] if control is not None else None
+    if probe_seeds and (control is None or not set(probe_seeds) <= set(seeds["evaluation"])):
+        raise ValueError("Probe seeds must be evaluation seeds of the smoke or full profile")
     path.mkdir(parents=True, exist_ok=True)
     with writer(path), task.make() as env:
         design = manifest_for(name, profile, env, task, budget, seeds, control, settings)
+        if control is not None:
+            design["diagnostics"] = dict(schema=1, probe_seeds=sorted(set(probe_seeds)))
+            design["task"]["tracking_at_or_below"] = task.tracking_at_or_below
         origin = provenance()
         manifest_path = path / "manifest.json"
         if manifest_path.exists():
@@ -346,12 +360,17 @@ def run(path, name, profile):
                 train = collect(env, task, train_seeds, task.steps, control)
                 collected = time.perf_counter()
                 model = fit(train, budget, seeds["initialization"][index])
+                fit_seconds = time.perf_counter() - collected
+                if control is not None:
+                    save_data(folder / "training-data.npz", train, train_seeds)
                 temp = checkpoint.with_suffix(".pt.tmp")
                 torch.save(model.state_dict(), temp)
                 temp.replace(checkpoint)
                 training = dict(checkpoint=checkpoint.name, checkpoint_sha256=digest(checkpoint),
-                                collection_seconds=collected - started, fit_seconds=time.perf_counter() - collected,
+                                collection_seconds=collected - started, fit_seconds=fit_seconds,
                                 transitions=sum(len(u) for _, u in train), **origin)
+                if control is not None:
+                    training["data_sha256"] = digest(folder / "training-data.npz")
                 save_json(fit_log, training)
 
             checkpoint_id = {"checkpoint_sha256": training["checkpoint_sha256"]}
@@ -361,16 +380,30 @@ def run(path, name, profile):
                 held_out = collect(env, task, seeds["validation"], task.steps, control)
                 horizons = sorted({cfg["horizon"] for cfg in settings.values()}) if settings else [budget.horizon]
                 scores = validate(model.eval(), held_out, horizons, task.error_metrics)
-                save_json(validation, dict(metrics=scores, elapsed_seconds=time.perf_counter() - started,
-                                           **checkpoint_id, **origin))
+                if control is not None:
+                    save_data(folder / "validation-data.npz", held_out, seeds["validation"])
+                validation_log = dict(metrics=scores, elapsed_seconds=time.perf_counter() - started,
+                                      **checkpoint_id, **origin)
+                if control is not None:
+                    validation_log["data_sha256"] = digest(folder / "validation-data.npz")
+                save_json(validation, validation_log)
             decoder = CanonicalBehaviorDecoder(model.eval(), budget.horizon) if control is None else model.eval()
             for seed in seeds["evaluation"]:
                 for method in design["methods"]:
                     target = episode_path(folder, method, seed)
                     if not target.exists():
                         case = design["coverage"]["cases"][str(seed)] if control is not None else None
+                        solves = [] if method.startswith("tmc_") else None
                         episode = evaluate(env, task, decoder, budget, method, seed,
-                                           control=control, case=case, settings=settings)
+                                           control=control, case=case, settings=settings, diagnostics=solves,
+                                           capture_candidates=solves is not None and seed in probe_seeds)
+                        if solves is not None:
+                            sidecar = target.with_suffix(".diagnostics.json.gz")
+                            goal, hold = control.reference(env.unwrapped, task.encode(episode["states"][0]))
+                            save_trace(sidecar, dict(schema=1, system=name, fit=index, method=method, seed=seed,
+                                                     settings=settings[method], goal=goal.tolist(), hold=hold.tolist(),
+                                                     solves=solves, **checkpoint_id))
+                            episode["diagnostics"] = dict(file=sidecar.name, sha256=digest(sidecar))
                         save_json(target, dict(episode, **checkpoint_id, **origin))
                         print(f"{name} fit {index} {method} seed {seed} saved", flush=True)
         from scripts.gymnasium_report import report
@@ -409,7 +442,11 @@ def main():
     mode.add_argument("--tune", action="store_true", help="run the separate offline controller tuning sweep")
     parser.add_argument("--render", action="store_true", help="render selected saved traces during report prep")
 
+    parser.add_argument("--probe-seed", type=int, action="append", default=[],
+                        help="capture all candidates and fork native plan replays at this reset (repeatable)")
     args = parser.parse_args()
+    if args.probe_seed and (args.tune or args.status or args.report_only):
+        parser.error("--probe-seed is only used on launch or resume")
     if args.render and not args.report_only:
         parser.error("--render requires --report-only")
     for key in selected_systems(args.system):
@@ -425,7 +462,7 @@ def main():
                 with writer(path):
                     report(path, render=args.render)
             else:
-                run(path, key, args.profile)
+                run(path, key, args.profile, args.probe_seed)
         except (OSError, ValueError, ImportError) as exc:
             parser.exit(1, f"{key}: {exc}\n")
 

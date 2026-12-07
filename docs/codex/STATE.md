@@ -33,3 +33,17 @@ Earlier design, tuning and verification are recorded in `docs/codex/LOG.md`.
   matched larger-search and simulator-scored ablations on development seeds.
 - This was an analysis and documentation task. No controller or logging
   implementation changed and no new simulator trials were launched.
+
+## TMC diagnostic capture implemented
+
+- New smoke and full Gymnasium runs save per-replan compressed diagnostics,
+  training and validation datasets, and per-system `DIAGNOSTICS.md`.
+  Repeatable `--probe-seed` enables candidate capture and simulator replay
+  of each winning plan. See `docs/validation/GYMNASIUM.md` and the renamed
+  `docs/validation/TMC_DEBUGGING-Dec07.md`.
+- Verified 63 tests, identical states/actions/rewards/outcomes across all
+  32 smoke episodes, 157 fixed-plan replays, dataset and sidecar hashes,
+  resume without writes, and report-only regeneration. Artifacts are at
+  `saves/gymnasium-tmc-diagnostics-verified`. The full campaign was not rerun.
+- Included the user's staged AGENTS.md commit convention and report rename.
+  The user authorized the push on this turn.

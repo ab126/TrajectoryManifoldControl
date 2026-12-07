@@ -835,3 +835,19 @@ parameters to controllers.
   discriminating tests for bounds, modeling, solver, objective and data
   limits, and a phased plan for follow-up compute. Linked it from
   `docs/validation/GYMNASIUM.md`. Checked relative links and Git diff.
+
+## 2026-12-07 — Diagnostic capture in upcoming Gymnasium runs
+
+- Preserved the user's staged AGENTS.md edit and debugging report rename
+  to `TMC_DEBUGGING-Dec07.md`. Updated the launch guide link.
+- Added compressed per-replan TMC logs with warm starts, RNG state,
+  candidate clipping and finite counts, elite and incumbent costs,
+  selected states and actions, intrinsic nodes and energies, goal
+  predictions, and model error up to the next replan. Saved checksummed
+  training and validation arrays. Repeatable `--probe-seed` captures
+  candidate batches and fixed-plan native simulator replays.
+- The two-system smoke under `saves/gymnasium-tmc-diagnostics-verified`
+  produced 32 episodes with identical states/actions/rewards/outcomes to
+  the previous smoke. Verified 157 plan probes, checksums, no-op resume,
+  diagnostics summaries and report-only regeneration. 63 focused and
+  regression tests passed. No full campaign was rerun.

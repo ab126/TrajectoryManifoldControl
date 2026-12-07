@@ -5,7 +5,7 @@ mesh loss, zero input and local discrete LQR. The full design uses three
 independent models and 48 paired resets per system. See the
 [tuning policy](GYMNASIUM_TUNING.md) and [validation policy](GYMNASIUM_VALIDATION.md)
 for the frozen design, convergence criteria and extension points.
-See the [TMC debugging report](TMC_DEBUGGING.md) for diagnostic logging and follow-up experiments.
+See the [TMC debugging report](TMC_DEBUGGING-Dec07.md) for diagnostic logging and follow-up experiments.
 
 ## Stormtrooper commands
 
@@ -55,3 +55,23 @@ at both episode caps. Allow roughly another minute for fitting, validation
 and reporting. Batched candidate and mesh inference is cheaper than
 linear work scaling. Campaign timing depends on CPU load and episode
 lengths.
+
+## TMC diagnostics
+
+New smoke and full runs record compressed per-replan TMC sidecars and
+the exact normalized training and validation arrays for each fit. Each
+system's report links to `DIAGNOSTICS.md`. The benchmark keeps the existing
+episode JSON as the source for measured trajectories and replay media.
+
+Use `--probe-seed` on launch to capture candidate arrays and verify
+fixed-plan simulator replays at every replan for that seed, for both TMC
+losses and all fits. The flag is repeatable. Example for a fresh smoke run:
+
+```bash
+python -m scripts.gymnasium_study --system all --profile smoke --output saves/gymnasium-debug --probe-seed 730000
+```
+
+Full evaluation seeds are 830000–830047. Use a fresh output path when
+changing the diagnostic design, and repeat the same probe flags on resume.
+Candidate capture and simulator forks are limited to the selected seeds.
+The previous report-only command also works for runs saved before diagnostics.

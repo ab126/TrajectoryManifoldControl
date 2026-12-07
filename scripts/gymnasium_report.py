@@ -242,6 +242,10 @@ def report(path, *, render=False):
     if "coverage" in design:
         failures = sum(row["solver_failed"] for row in rows)
         lines += [f"Solver failures that stopped an episode without a fallback action: {failures}.", ""]
+    if "diagnostics" in design:
+        from scripts.gymnasium_diagnostics import summarize_traces
+        summarize_traces(path, rows, design)
+        lines += ["[TMC failure diagnostics](DIAGNOSTICS.md)", ""]
     if render:
         from scripts.gymnasium_replay import render_cases
         render_cases(path, design, rows)

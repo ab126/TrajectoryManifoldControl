@@ -205,3 +205,34 @@ def test_coverage_counts_and_media_selection():
     assert [(method, result, row["fit"], row["seed"]) for method, result, row in cases] == [
         ("tmc_intrinsic", "success", 1, 1), ("tmc_intrinsic", "failure", 0, 2), ("zero", "failure", 0, 1),
     ]
+
+
+@pytest.mark.parametrize("method", ["tmc_quadratic", "tmc_intrinsic"])
+def test_tmc_debug_capture_preserves_controls_and_replays(method):
+    import base64
+    from dataclasses import asdict
+    from src.gym_tmc import TMCConfig
+
+    pytest.importorskip("gymnasium")
+    task = replace(TASKS["mountaincar"], steps=5)
+    cfg = asdict(TMCConfig(4, 2, 8, 2, 2, .001, 5.))
+    case = {"coordinates": [-.45, .01], "cell": [0, 0]}
+    options = dict(control=task.control, case=case, settings={method: cfg})
+    solves = []
+    with task.make() as env:
+        model = fit(collect(env, task, [21, 22], 5, task.control), SMALL, 0)
+        original = evaluate(env, task, model, SMALL, method, 99, **options)
+        debug = evaluate(env, task, model, SMALL, method, 99, **options,
+                         diagnostics=solves, capture_candidates=True)
+    assert {k:v for k,v in original.items() if k != "elapsed_seconds"} == {
+        k:v for k,v in debug.items() if k != "elapsed_seconds"
+    }
+    assert [row["step"] for row in solves] == [0, 2, 4]
+    for row in solves:
+        assert base64.b64decode(row["rng_state_base64"])
+        assert len(row["iterations"][0]["candidates"]) == cfg["population"]
+        cost = sum(sum(segment.values()) for segment in row["segment_terms"])
+        assert cost == pytest.approx(row["selected_loss"])
+        observed = row["observed_prefix"]["states"]
+        assert row["fixed_plan_replay"]["states"][:len(observed)] == observed
+        assert len(row["interior_states"]) == (cfg["mesh"] - 1 if method == "tmc_intrinsic" else 0)

@@ -1,5 +1,7 @@
 """Bounded TMC on the learned behavior manifold, with chord and path losses."""
 from dataclasses import dataclass
+import base64
+import time
 
 import numpy as np
 import torch
@@ -32,10 +34,12 @@ class TMCConfig:
 class BehaviorTMC:
     """Optimize bounded plans and, for intrinsic loss, free interior path nodes."""
 
-    def __init__(self, model, control, weights, target, hold, box, config, objective, seed):
+    def __init__(self, model, control, weights, target, hold, box, config, objective, seed, *, diagnostics=None, capture_candidates=False):
         self.decoder = CanonicalBehaviorDecoder(model, config.horizon)
         self.control, self.config, self.objective = control, config, objective
         self.box = box
+        self.diagnostics = diagnostics
+        self.capture_candidates = capture_candidates
         self.goal = torch.as_tensor(target, dtype=torch.float32)
         unit = 2 * (hold.reshape(box.shape) - box.low) / (box.high - box.low) - 1
         self.hold = torch.as_tensor(unit.reshape(-1), dtype=torch.float32).clamp(-1, 1)
@@ -57,7 +61,7 @@ class BehaviorTMC:
         states = self.decoder.rollout(x, u)
         return torch.cat((u.flatten(-2), states.flatten(-2)), dim=-1)
 
-    def costs(self, state, candidates):
+    def candidate_behaviors(self, state, candidates):
         cfg = self.config
         population = len(candidates)
         count = cfg.knots * self.decoder.u_dim
@@ -73,8 +77,35 @@ class BehaviorTMC:
             starts = torch.cat((starts, interior), dim=-2)
         decoded = self.behavior(starts, actions)
         endpoint = self.goal_behavior.expand(population, 1, -1)
-        differences = torch.cat((decoded, endpoint), dim=-2).diff(dim=-2)
+        return torch.cat((decoded, endpoint), dim=-2)
+
+    def costs(self, state, candidates):
+        behaviors = self.candidate_behaviors(state, candidates)
+        differences = behaviors.diff(dim=-2)
+        nodes = behaviors.shape[-2] - 1
         return nodes * (differences.square() * self.weights).sum(dim=(-2, -1))
+
+    def describe_candidate(self, state, candidate):
+        behaviors = self.candidate_behaviors(state, candidate[None])[0]
+        horizon, u_dim, x_dim = self.config.horizon, self.decoder.u_dim, self.decoder.x_dim
+        inputs_end = horizon * u_dim
+        actions = behaviors[:, :inputs_end].reshape(-1, horizon, u_dim)
+        states = behaviors[:, inputs_end:].reshape(-1, horizon + 1, x_dim)
+        terms = (len(behaviors) - 1) * behaviors.diff(dim=0).square() * self.weights
+        normalized = actions[0].numpy()
+        return dict(
+            selected_candidate=candidate.tolist(),
+            native_plan=[native_action(self.box, action).reshape(-1).tolist() for action in normalized],
+            normalized_plan=normalized.tolist(), lower_margin=(normalized + 1).tolist(),
+            upper_margin=(1 - normalized).tolist(), predicted_head=states[0].tolist(),
+            interior_states=states[1:-1, 0].tolist(), interior_predictions=states[1:-1].tolist(),
+            interior_normalized_plans=actions[1:-1].tolist(),
+            chart_offsets=candidate[(len(behaviors) - 1)*self.config.knots*u_dim:].tolist(),
+            decoded_goal=states[-1].tolist(),
+            segment_terms=[dict(input=float(row[:inputs_end].sum()),
+                                state=float(row[inputs_end:-x_dim].sum()),
+                                terminal=float(row[-x_dim:].sum())) for row in terms],
+        )
 
     @torch.no_grad()
     def solve(self, state, initial):
@@ -87,11 +118,19 @@ class BehaviorTMC:
         middle = (1 - fraction) * initial_knots + fraction * self.hold
         mean = torch.cat((middle.flatten(), torch.zeros((nodes - 1) * len(self.chart_scale))))
         std = torch.full_like(mean, .75)
+        trace = None
+        if self.diagnostics is not None:
+            started = time.perf_counter()
+            rng = base64.b64encode(self.generator.get_state().numpy().tobytes()).decode("ascii")
+            trace = dict(state=state.tolist(), rng_state_base64=rng, warm_start=initial.tolist(),
+                         iterations=[], stop="iteration_budget")
+            self.diagnostics.append(trace)
         best = None
         best_loss = float("inf")
         for iteration in range(cfg.iterations):
             noise = torch.randn((cfg.population, len(mean)), generator=self.generator)
-            candidates = (mean + std * noise).clamp(-1, 1)
+            raw = mean + std * noise
+            candidates = raw.clamp(-1, 1)
             candidates[0] = mean
             if iteration == 0:
                 # Deterministic smooth input starts supplement the shifted plan.
@@ -107,18 +146,43 @@ class BehaviorTMC:
                     candidates[5:9, :n] = wave[..., None].expand(-1, -1, self.decoder.u_dim).flatten(1)
             costs = self.costs(state, candidates)
             finite = costs.isfinite()
+            if trace is not None:
+                random_start = (9 if cfg.wave_starts else 5) if iteration == 0 else 1
+                bound_controls = raw[random_start:, :nodes*n].abs()
+                stats = dict(finite=int(finite.sum()), unique=len(torch.unique(candidates, dim=0)),
+                             proposal_std=std.tolist(),
+                             clipped_random_controls=(float((bound_controls > 1).float().mean())
+                                                      if bound_controls.numel() else None))
+                if self.capture_candidates:
+                    stats.update(candidates=candidates.tolist(),
+                                 costs=[float(cost) if good else None for cost, good in zip(costs, finite)])
+                if iteration == 0:
+                    trace["warm_start_cost"] = float(costs[0]) if finite[0] else None
+                trace["iterations"].append(stats)
             if not finite.any():
+                if trace is not None:
+                    trace["stop"] = "no_finite_candidates"
                 break
             safe = costs.masked_fill(~finite, float("inf"))
             index = int(safe.argmin())
             if safe[index] < best_loss:
-                best_loss, best = float(safe[index]), candidates[index, :n].clone()
-            elites = candidates[safe.topk(min(cfg.population // 4, int(finite.sum())), largest=False).indices]
+                best_loss, best = float(safe[index]), candidates[index].clone()
+            elite_indices = safe.topk(min(cfg.population // 4, int(finite.sum())), largest=False).indices
+            elites = candidates[elite_indices]
+            if trace is not None:
+                stats.update(best=float(safe[index]), incumbent=best_loss,
+                             elite_costs=safe[elite_indices].tolist())
             mean = .15 * mean + .85 * elites.mean(0)
             std = .15 * std + .85 * elites.std(0, correction=0).clamp_min(.04)
+        if trace is not None:
+            trace["search_seconds"] = time.perf_counter() - started
+            if best is not None:
+                trace.update(self.describe_candidate(state, best), selected_loss=best_loss)
+            else:
+                trace["stop"] = "no_finite_plan"
         if best is None:
             raise FloatingPointError("Pure TMC produced no finite plan")
-        return best.reshape(cfg.knots, -1)[self.knots], best_loss
+        return best[:n].reshape(cfg.knots, -1)[self.knots], best_loss
 
     def __call__(self, k, state):
         cfg = self.config
@@ -127,7 +191,11 @@ class BehaviorTMC:
                 initial = self.hold.expand(cfg.horizon, -1)
             else:
                 initial = torch.cat((self.plan[cfg.replan:], self.plan[-1:].expand(cfg.replan, -1)))
-            self.plan, self.last_loss = self.solve(state, initial)
+            try:
+                self.plan, self.last_loss = self.solve(state, initial)
+            finally:
+                if self.diagnostics is not None:
+                    self.diagnostics[-1]["step"] = k
             self.solve_count += 1
         self.last = self.plan[k % cfg.replan]
         return native_action(self.box, self.last.numpy())

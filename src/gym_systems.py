@@ -35,6 +35,8 @@ class Task:
     extra_packages: tuple[str, ...] = ()
 
     control: ControlTask | None = None
+    predicted_goal: Callable | None = None
+    tracking_at_or_below: bool = True
 
     def make(self, *, render_mode=None):
         import gymnasium as gym
@@ -99,6 +101,7 @@ TASKS = {
         (ErrorMetric("Position (Gym units)", lambda x: x[..., 0:1]),
          ErrorMetric("Velocity (Gym units/step)", lambda x: x[..., 1:2])),
         threshold=0., control=MOUNTAIN_CAR_CONTROL,
+        predicted_goal=lambda x, ref: np.all(x >= ref), tracking_at_or_below=False,
     ),
     "reacher": Task(
         "Reacher-v5", (0.,) * 8 + (1., 1.), reacher_reference,
@@ -108,5 +111,6 @@ TASKS = {
          ErrorMetric("Fingertip-to-target vector Euclidean error (cm)", lambda x: 100 * x[..., -2:])),
         threshold=2., reset_context=lambda x: {"target_xy_m": x[4:6].tolist()},
         extra_packages=("mujoco", "mujoco-core", "imageio"), control=REACHER_CONTROL,
+        predicted_goal=lambda x, ref: reacher_tracking(x, ref) <= 2.,
     ),
 }
