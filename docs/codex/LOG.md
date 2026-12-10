@@ -869,3 +869,7 @@ parameters to controllers.
   moved settings. Verified internal doc links. The settings path change
   updates the runner source fingerprint. The guide describes older
   version-pinned resume. No full validation simulations were rerun.
+
+## 2026-12-10 — Gymnasium extension planning
+
+Proposed ten additional native systems, 10×10 full coverage, reproducible diagnostics and checkpointed parallel execution in `docs/validation/gymnasium/EXTENSION_PLAN.md`. Verified registry via benchmark Python, coverage and CPU device via runner source, and host resources via nproc, procfs, NVML and Torch. Three GPUs enumerated by kernel, zero usable by benchmark Torch. Documentation only. No new simulator tests or runs. Next action awaits user approval, followed by adapter implementation, smoke validation and CLI handoff.
