@@ -279,3 +279,25 @@ def test_acrobot_native_torque_actions():
             assert action == saved_action(env.action_space, [index]) == index
             assert env.action_space.contains(action)
             env.step(action)
+
+
+def test_double_pendulum_pilot_has_complete_validation_windows():
+    from scripts.gymnasium_study import TMC_SETTINGS, collect, read_json, seed_plan
+    from src.gym_systems import TASKS
+
+    task = TASKS["doublependulum"]
+    horizon = read_json(TMC_SETTINGS)["doublependulum"]["pilot"]["horizon"]
+    seeds = seed_plan("pilot", "doublependulum")["validation"]
+    with task.make() as env:
+        episodes = collect(env, task, seeds, task.steps, task.control)
+    assert all(len(actions) >= horizon for _, actions in episodes)
+
+
+def test_standup_goal_requires_height_and_native_upright_orientation():
+    from src.gym_contact_comparators import standup_goal
+
+    upright = 2**-.5
+    assert standup_goal([1.18, upright, 0., upright, 0.], {}, False)
+    assert standup_goal([1.18, -upright, 0., -upright, 0.], {}, False)
+    assert not standup_goal([1.18, 1., 0., 0., 0.], {}, False)
+    assert not standup_goal([.80, upright, 0., upright, 0.], {}, False)

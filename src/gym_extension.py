@@ -4,6 +4,9 @@ from functools import partial
 
 import numpy as np
 
+from src.gym_contact_comparators import (
+    pusher_comparator, standup_comparator, standup_goal, standup_tracking,
+)
 from src.gym_control_tasks import ControlTask, identity_chart, identity_embed
 
 
@@ -117,7 +120,7 @@ def pusher_goal(state, info, terminated):
 def pusher_reference(plant, state):
     target = state.copy()
     target[16:19] = target[22:25]
-    target[19:22] = target[22:25]
+    target[19:21] = target[22:24]
     target[7:16] = 0
     return target, np.zeros(7)
 
@@ -135,18 +138,6 @@ def baseline(plant, step, state, *, system):
     if system == "lander":
         from gymnasium.envs.box2d.lunar_lander import heuristic
         return heuristic(plant, state)
-    if system == "pusher":
-        from mujoco import mj_jacBody
-        tip, obj, goal = state[16:19], state[19:22], state[22:25]
-        direction = goal - obj
-        direction[2] = 0
-        direction /= max(1e-8, np.linalg.norm(direction))
-        behind = obj - .075 * direction
-        if np.linalg.norm(tip - behind) < .075 and (tip - obj) @ direction < .02:
-            behind = obj + .05 * direction
-        jacobian = np.zeros((3, plant.model.nv))
-        mj_jacBody(plant.model, plant.data, jacobian, None, plant.model.body("tips_arm").id)
-        return 12 * jacobian[:, :7].T @ (behind - tip) - .3 * state[7:14]
     if system == "swimmer":
         phase = .120 * step
         return [.139 * np.sin(phase), .139 * np.sin(phase + 1.328) + .0049]
@@ -164,18 +155,6 @@ def baseline(plant, step, state, *, system):
         hips = np.sin(phase + np.array([0., np.pi, 0., np.pi]))
         ankles = .55 * np.array([1., -1., -1., 1.])
         return np.stack((.184 * hips, ankles), axis=-1).flatten()
-    # Staged joint targets use the lower legs to get feet under the torso,
-    # then extend the knees as the torso rises.
-    target = np.zeros(plant.model.nu)
-    for actuator, joint_id in enumerate(plant.model.actuator_trnid[:, 0]):
-        joint = plant.model.joint(int(joint_id))
-        if "knee" in joint.name:
-            target[actuator] = -.9 if step < 30 else -.1
-        if "hip_y" in joint.name:
-            target[actuator] = -.9 if step < 30 else -.15
-    joint_ids = plant.model.actuator_trnid[:, 0]
-    return 1.4 * (target - plant.data.qpos[plant.model.jnt_qposadr[joint_ids]]) - .12 * plant.data.qvel[
-        plant.model.jnt_dofadr[joint_ids]]
 
 
 def double_lqr(plant, target):
@@ -195,11 +174,12 @@ def double_lqr(plant, target):
 
 def extension_tasks(Task, ErrorMetric):
     def task(name, env, labels, bounds, dim, desired, action, tolerance, steps, dwell, reset,
-             *, read=None, compare=None, tracking=None, goal=None, reference=None, packages=(), weights=None):
+             *, read=None, compare=None, policy=None, tracking=None, goal=None, reference=None,
+             packages=(), weights=None, description=None):
         keys = tuple(desired)
         scales = np.ones(len(keys)) if weights is None else np.asarray(weights)
         metric = tracking or partial(tracking_error, indices=keys, weights=scales)
-        description = ("Native tip clearance above one link length" if name == "acrobot" else
+        description = description or ("Native tip clearance above one link length" if name == "acrobot" else
                        f"Target error at most {tolerance:g} for {dwell} consecutive samples")
         criterion = goal or partial(goal_error, desired=desired, indices=keys, weights=scales, tolerance=tolerance)
         target = reference or partial(controlled_reference, desired=desired, action=action)
@@ -210,12 +190,12 @@ def extension_tasks(Task, ErrorMetric):
         return Task(
             env, tuple(cost), lambda env, state: target(env.unwrapped, state)[0], metric,
             "Negative tip height (link lengths)" if name == "acrobot" else
-            "Object-to-goal distance (m)" if name == "pusher" else "Weighted target error",
+            "Object-to-goal distance (m)" if name == "pusher" else "Height and tilt shortfall" if name == "humanoidstandup" else "Weighted target error",
             criterion, description,
             dwell, steps, (ErrorMetric("Control state error (coordinate units)", lambda x: x),),
             tolerance, control=control, predicted_goal=lambda x, ref: metric(x, ref) <= tolerance,
             extra_packages=packages, plant_state=read,
-            comparator=partial(baseline, system=name) if compare else None,
+            comparator=policy or (partial(baseline, system=name) if compare else None),
             comparator_label=compare or "Local LQR",
         )
 
@@ -242,8 +222,8 @@ def extension_tasks(Task, ErrorMetric):
                                  ((-.11, .11), (-.12, .12)), 6, dict.fromkeys(range(6), 0),
                                  [0], .16, 180, 20, weights=[.1, 1, 1, .1, .2, .2]),
         "pusher": mujoco("pusher", "Pusher-v5", ("Goal distance (m)", "Bearing (rad)"),
-                         ((.14, .26), (2.3, 3.7)), 25, dict.fromkeys(range(16, 21), 0), [0] * 7,
-                         .06, 100, 5, read=pusher_state, compare="Staged Jacobian-transpose feedback",
+                         ((.085, .125), (3.8, 5.5)), 25, dict.fromkeys(range(16, 21), 0), [0] * 7,
+                         .06, 100, 5, read=pusher_state, compare="Native simulator-selected IK push", policy=pusher_comparator,
                          tracking=pusher_distance, goal=pusher_goal, reference=pusher_reference),
         "swimmer": mujoco("swimmer", "Swimmer-v5", ("First joint angle (rad)", "Second joint angle (rad)"),
                           ((-.4, .4), (-.4, .4)), 8, {3: .12}, [0] * 2, .10, 160, 16,
@@ -259,6 +239,10 @@ def extension_tasks(Task, ErrorMetric):
                       [0] * 8, .43, 180, 12, drop=2, compare="Alternating joint-space gait"),
         "humanoidstandup": mujoco("humanoidstandup", "HumanoidStandup-v5",
                                   ("Initial trunk pitch (rad)", "Initial knee flexion (rad)"),
-                                  ((-.13, .13), (.13, .65)), 45, {0: 1.25, 1: 1., 2: 0., 3: 0., 4: 0.},
-                                  [0] * 17, .33, 200, 10, drop=2, compare="Staged posture feedback"),
+                                  ((-.13, .13), (.13, .65)), 45,
+                                  {0: 1.18, 1: 2**-.5, 2: 0., 3: 2**-.5, 4: 0.},
+                                  [0] * 17, 0., 200, 10, drop=2,
+                                  compare="Native simulator-selected stand-up plan", policy=standup_comparator,
+                                  tracking=standup_tracking, goal=standup_goal,
+                                  description="Torso height at least 1.05 m and upright cosine at least 0.88 for ten consecutive steps"),
     }

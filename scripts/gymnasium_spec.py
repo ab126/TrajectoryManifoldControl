@@ -57,6 +57,19 @@ def plant_specification(env, task):
         comparator_definition=callable_spec(task.comparator or task.control.lqr),
         chart_scales=task.control.chart_scale, angular_chart_dimensions=task.control.angular_dims,
     )
+    if task.env_id == "Pusher-v5":
+        from src.gym_contact_comparators import PUSHER_WAYPOINTS
+
+        specification["comparator_parameters"] = dict(
+            candidates=PUSHER_WAYPOINTS, joint_damping_gain=2.8, ik_max_evaluations=24,
+            approach_steps=30, lower_steps=15, push_stride=4, score_dwell=5,
+            privileged_model=True)
+    elif task.env_id == "HumanoidStandup-v5":
+        from src.gym_contact_comparators import STANDUP_KNOTS
+
+        specification["comparator_parameters"] = dict(
+            action_knots=STANDUP_KNOTS, steps_per_knot=15, development_seeds=[915000, 915001],
+            minimum_height_m=1.05, minimum_upright_cosine=.88, dwell=10, privileged_model=True)
     if hasattr(plant, "model"):
         model = plant.model
         names = ("qpos0", "body_mass", "body_inertia", "body_pos", "body_quat", "geom_size",

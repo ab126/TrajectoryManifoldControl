@@ -4,7 +4,7 @@
 
 The approved scope selects ten **additional** physical systems from the pinned first-party Gymnasium 1.4.0 registry. Keep MountainCarContinuous-v0 and Reacher-v5 as regression controls. Default campaign budget below covers the ten additions. Rerunning both controls at full density would add 7,200 episodes. Registry membership verifies names only. Optional simulator dependencies, feasible bounds and baselines require smoke validation.
 
-See the [pilot handoff](EXTENSION_LAUNCH.md) for verified scope and launch commands.
+See the [pilot handoff](EXTENSION_LAUNCH.md) for verified scope, revised contact comparators, the Double Pendulum validation repair, and launch commands.
 
 ## Proposed systems
 

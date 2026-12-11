@@ -944,3 +944,22 @@ Proposed ten additional native systems, 10×10 full coverage, reproducible diagn
 - Verified launch preflight budgets of 800 pilot episodes for the ready
   group and 36,000 full episodes across all ten candidate plants. User
   retains pilot and full launches. See `EXTENSION_LAUNCH.md` for commands.
+
+## 2026-12-11 — Repaired pilot validation and finished the contact comparators
+
+- Checked `saves/gymnasium-extension-pilot` and reproduced the Double
+  Pendulum validation failure from the original frozen seeds. Added
+  stabilizing, persistently excited collection for that task, preserving
+  the evaluation controller set and horizon. Verified 133 pilot and
+  373 full 12-step held-out windows.
+- Added reproducible native simulator comparator configurations for
+  Pusher and Humanoid Standup, with plan/parameter manifests. Narrowed
+  Pusher to 0.085–0.125 m and 3.8–5.5 rad while keeping the 0.06 m goal.
+  Corrected Humanoid's target to upright in the native torso frame
+  with 1.05 m minimum height and 0.88 minimum vertical cosine for ten
+  steps. Independent comparator sweeps succeeded 25/25 and 23/25.
+- Verified 27 pytest cases, 48 repaired CLI smoke episodes and 24
+  sidecar hashes, native GIF/MP4 comparator replays, and a bounded
+  pilot-budget fit, validation and paired evaluation check for all ten.
+  All-ten and two-plant launch preflights passed. The original pilot
+  output was left in place. No pilot campaign was relaunched.

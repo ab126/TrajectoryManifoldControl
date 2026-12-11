@@ -114,6 +114,13 @@ def collect(env, task, seeds, steps, control=None):
     import torch
 
     episodes = []
+    stabilizer = None
+    if task.env_id == "InvertedDoublePendulum-v5" and control is not None:
+        from src.gym_tmc import make_lqr
+
+        with task.make() as linearization_env:
+            target, hold = control.reference(linearization_env.unwrapped, np.zeros(len(task.weights)))
+            stabilizer = make_lqr(linearization_env.unwrapped, control, target, hold, env.action_space)
     for seed in seeds:
         rng = np.random.default_rng(seed)
         if control is None:
@@ -128,9 +135,13 @@ def collect(env, task, seeds, steps, control=None):
             if step % hold == 0:
                 action = (rng.integers(-1, 2, size=1) if is_discrete(env.action_space)
                           else rng.uniform(-1., 1., env.action_space.low.size))
-            observation, _, terminated, truncated, _ = env.step(native_action(env.action_space, action))
+            applied = action
+            if stabilizer is not None:
+                # Excite the response to inputs around stabilizing feedback.
+                applied = np.clip(stabilizer(step, states[-1]) + .25 * action, -1., 1.)
+            observation, _, terminated, truncated, _ = env.step(native_action(env.action_space, applied))
             states.append(task.encode(observation))
-            actions.append(action)
+            actions.append(applied)
             if terminated or truncated:
                 break
         episodes.append((torch.tensor(np.stack(states), dtype=torch.float32),
@@ -364,8 +375,13 @@ def manifest_for(name, profile, env, task, budget, seeds, control, settings,
             design["methods"] = {key: value for key, value in TMC_METHODS.items() if key != "lqr"}
             design["methods"]["comparator"] = task.comparator_label
         design["source_hashes"].update({file: digest(ROOT / file) for file in
-                                        ("src/gym_extension.py", "scripts/gymnasium_spec.py")})
+                                        ("src/gym_extension.py", "src/gym_contact_comparators.py", "scripts/gymnasium_spec.py")})
         design["plant"] = plant_specification(env, task)
+        if name == "doublependulum":
+            design["training"]["input_policy"] = {
+                "nominal": "native central-difference LQR", "uniform_excitation_scale": .25,
+                "clip": [-1., 1.],
+            }
         design["training"].update(activation="SiLU", dtype="float32", loss="standardized delta MSE",
                                   optimizer_defaults=dict(betas=[.9, .999], eps=1e-8, weight_decay=0,
                                                           amsgrad=False),

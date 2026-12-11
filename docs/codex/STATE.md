@@ -146,3 +146,30 @@ Proposed ten additional native systems, 10×10 full coverage, reproducible diagn
   convergence, timings, storage and allocation before freezing full.
   Neither campaign has been launched. Changes are in the local handoff
   commit. The prior explicit authorization requirement for pushing applies.
+
+## 2026-12-11 — Pilot validation repair and contact plants qualified
+
+- The original eight-plant pilot stopped after eight fits and seven
+  validations, with 0/800 episodes and no active runner. Reproduced
+  Double Pendulum's exact held-out seed lengths of 4–11 steps, shorter
+  than the required 12. LQR plus seeded bounded excitation now supplies
+  133 complete pilot windows and 373 full windows. The original output
+  root and manifest checkpoints were preserved.
+- Pusher retains the 6 cm goal with a narrower tested reset range. A
+  native simulator selects from staged inverse-kinematics push policies.
+  Humanoid Standup now uses actual upright orientation and sustained
+  torso height, with native selection over two development action plans.
+  Independent development checks succeeded 25/25 and 23/25 respectively.
+- Verified 27 focused tests, 48/48 repaired smoke episodes with no
+  solver failures and 24 diagnostic hashes, and native comparator replay
+  for both contact plants. All ten passed pilot-budget fit/validation and
+  one paired four-arm diagnostic group. All-ten and contact-only preflight
+  passed with the repaired checkout. Evidence under
+  `saves/gymnasium-contact-smoke-v1` and
+  `saves/gymnasium-extension-pilot-validation-v2`.
+- `docs/validation/gymnasium/EXTENSION_LAUNCH.md` has fresh output roots
+  and explicit configurations for 1,000 episodes across ten plants,
+  200 across the contact-only group, and the original eight. Full
+  campaigns and pilot relaunch are pending user launch. No technical
+  pilot blocker remains in the verified paths. Code and handoff are
+  in the local commit. Existing explicit push authorization applies.
