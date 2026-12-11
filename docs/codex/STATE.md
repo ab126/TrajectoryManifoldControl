@@ -56,3 +56,19 @@
   Separate policy-search artifacts are smoke runs. No new runs launched.
 - No remaining full extension launch work. The existing reports are ready
   to inspect. This was a status and artifact inventory check.
+
+## 2026-12-11 — Plant-by-plant full extension report
+
+- Compiled `saves/gymnasium-extension-full-v2-all/full/analysis/REPORT.md`
+  and `GYMNASIUM_TMC_FULL_REPORT.pdf` from the saved full campaign.
+  Includes one coverage comparison and one debugging page per plant,
+  with matched rollout examples, goal dwell, effect of controller choice,
+  probe evidence and targeted improvement experiments. Markdown links
+  each plant's complete controller/plant parameters and source tables.
+- Checked all 4,000 controller-cell denominators against the episode
+  tables, 21 PDF pages and 21 PNG figures, all Markdown links and ten
+  plant sections. No campaigns or ablations were run. Results use the
+  completed source revision `73af81f9`. Proposed changes remain hypotheses.
+- Generated report and its reproduction script are in the ignored
+  analysis directory. No tracked experiment code changes or outstanding
+  report verification.
