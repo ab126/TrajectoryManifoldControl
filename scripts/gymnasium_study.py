@@ -212,7 +212,8 @@ def validate(model, episodes, horizon, metrics, inference_batch_size=None):
     return results
 
 
-def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=None, settings=None, diagnostics=None, capture_candidates=False, inference_batch_size=None):
+def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=None, settings=None, diagnostics=None, capture_candidates=False, inference_batch_size=None,
+             solve_stats=None, check_finite=False):
     import numpy as np
     import torch
     from src.manifold_control import DataDrivenCEMSolver
@@ -225,6 +226,8 @@ def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=Non
     reference = task.reference(env, state)
     context = task.reset_context(state)
     extension = bool(task.comparator_label)
+    if check_finite:
+        context["reset_rng"] = env.unwrapped.np_random.bit_generator.state
     if extension:
         plant = env.unwrapped
         if hasattr(plant, "data"):
@@ -246,7 +249,7 @@ def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=Non
             policy = BehaviorTMC(decoder, control, task.weights, target, hold,
                                  env.action_space, cfg, method.removeprefix("tmc_"), seed,
                                  diagnostics=diagnostics, capture_candidates=capture_candidates,
-                                 inference_batch_size=inference_batch_size)
+                                 inference_batch_size=inference_batch_size, solve_stats=solve_stats)
     elif method == "learned_mpc":
         from src.gym_tmc import BatchedBehaviorDecoder
         if inference_batch_size:
@@ -273,6 +276,7 @@ def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=Non
     actions, rewards, goal_samples, contacts = [], [], [], []
     warm, hit, streak = None, None, 0
     ended_by_solver = terminated = truncated = False
+    violation = unscorable_action = None
     for step in range(1, task.steps + 1):
         applied = (1 if is_discrete(env.action_space)
                    else np.zeros(env.action_space.shape, dtype=env.action_space.dtype))
@@ -288,7 +292,14 @@ def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=Non
                 raise ValueError("Nonfinite MPC plan")
             applied = native_action(env.action_space, plan.u[0].cpu().numpy())
             warm = torch.cat((plan.u[1:], plan.u[-1:]))
+        if check_finite and not env.action_space.contains(applied):
+            violation = "invalid_action"
+            break
         observation, reward, terminated, truncated, info = env.step(applied)
+        if check_finite and (not np.isfinite(observation).all() or not np.isfinite(reward)):
+            violation = "nonfinite_transition"
+            unscorable_action = np.asarray(applied).reshape(-1).tolist()
+            break
         state = task.encode(observation)
         goal = bool(task.goal(state, info, terminated))
         streak = streak + 1 if goal else 0
@@ -314,6 +325,9 @@ def evaluate(env, task, decoder, budget, method, seed, *, control=None, case=Non
         if capture_candidates:
             check_replays(task, control, case, seed, states, actions, diagnostics)
     details = {}
+    if check_finite:
+        details.update(hard_violation=violation, unscorable_action=unscorable_action, native_crash=bool(
+            terminated and getattr(env.unwrapped, "game_over", False)))
     if extension:
         details.update(contact_samples=contacts, ending_reason=(
             "solver_failure" if ended_by_solver else "native_termination" if terminated
@@ -523,6 +537,16 @@ def run_fit(device, path, name, profile, design, index, origin, probe_seeds, eva
                             raise ValueError(f"Diagnostic trace checksum mismatch: {target}")
 
 
+def tmc_settings(name, profile):
+    from src.gym_tmc import TMCConfig
+
+    settings = read_json(TMC_SETTINGS)[name]
+    if name in EXTENSION_TASKS:
+        cfg = asdict(TMCConfig(**settings[profile]))
+        return {method: cfg for method in ("tmc_quadratic", "tmc_intrinsic")}
+    return settings
+
+
 def run_campaign(systems, profile, probe_seeds=(), *, devices=("cpu",), workers=1,
                  fit_batch_size=BATCH_SIZE, inference_batch_size=None, cpu_workers=0):
     from scripts.gymnasium_resources import available_cpus, dispatch, gpu_identity
@@ -540,12 +564,7 @@ def run_campaign(systems, profile, probe_seeds=(), *, devices=("cpu",), workers=
             stack.enter_context(writer(path))
             task, budget, seeds = TASKS[name], campaign_budget(name, profile), seed_plan(profile, name)
             control = task.control if profile != "pilot" or name in EXTENSION_TASKS else None
-            if name in EXTENSION_TASKS:
-                from src.gym_tmc import TMCConfig
-                cfg = read_json(TMC_SETTINGS)[name][profile]
-                settings = {method: asdict(TMCConfig(**cfg)) for method in ("tmc_quadratic", "tmc_intrinsic")}
-            else:
-                settings = read_json(TMC_SETTINGS)[name] if control is not None else None
+            settings = tmc_settings(name, profile) if control is not None else None
             if probe_seeds and (control is None or not set(probe_seeds) <= set(seeds["evaluation"])):
                 raise ValueError("Probe seeds must be evaluation seeds of the selected TMC profile")
             with task.make() as env:
@@ -658,12 +677,22 @@ def main():
     execution_arguments(parser)
     parser.add_argument("--systems", nargs="+", choices=TASKS,
                         help="select an explicit group of plants instead of --system")
+    from scripts.gymnasium_policy_search import policy_search_arguments, policy_search_main
+    policy_search_arguments(parser)
     args = parser.parse_args()
     if args.probe_seed and (args.tune or args.status or args.report_only):
         parser.error("--probe-seed is only used on launch or resume")
     if args.render and not args.report_only:
         parser.error("--render requires --report-only")
     names = tuple(dict.fromkeys(args.systems)) if args.systems else selected_systems(args.system)
+    if args.policy_search:
+        try:
+            policy_search_main(args, names)
+        except (OSError, ValueError, ImportError, RuntimeError) as exc:
+            parser.exit(1, f"{exc}\n")
+        return
+    if args.frozen_root or args.score_settings:
+        parser.error("--frozen-root and --score-settings require --policy-search")
     if args.tune and any(name in EXTENSION_TASKS for name in names):
         parser.error("--tune supports the archived Mountain Car and Reacher design")
     if args.preflight:

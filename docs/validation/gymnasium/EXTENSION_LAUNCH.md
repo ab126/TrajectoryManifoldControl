@@ -1,5 +1,7 @@
 # Gymnasium extension pilot handoff
 
+See the [rollout policy search guide](POLICY_SEARCH.md) for tuning frozen TMC controllers on paired simulator episodes.
+
 Ten plants are available through `--system extension`. Smoke used 2×2 cells, one paired reset per cell and one fit. The pilot uses 5×5 cells, and full uses 10×10 cells with three shared resets per cell and three fits. The archived two-plant workflow remains accessible through `--system all`.
 
 ## Pilot scope

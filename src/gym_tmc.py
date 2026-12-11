@@ -55,8 +55,14 @@ class BatchedBehaviorDecoder(CanonicalBehaviorDecoder):
 class BehaviorTMC:
     """Optimize bounded plans and, for intrinsic loss, free interior path nodes."""
 
-    def __init__(self, model, control, weights, target, hold, box, config, objective, seed, *, diagnostics=None, capture_candidates=False, inference_batch_size=None):
-        self.decoder = CanonicalBehaviorDecoder(model, config.horizon)
+    def __init__(self, model, control, weights, target, hold, box, config, objective, seed, *, diagnostics=None, capture_candidates=False, inference_batch_size=None, solve_stats=None):
+        if hasattr(model, "rollout"):
+            if model.horizon != config.horizon:
+                raise ValueError("Frozen decoder horizon does not match the controller")
+            self.decoder = model
+        else:
+            self.decoder = CanonicalBehaviorDecoder(model, config.horizon)
+        self.solve_stats = solve_stats
         self.control, self.config, self.objective = control, config, objective
         self.box = box
         self.diagnostics = diagnostics
@@ -161,6 +167,10 @@ class BehaviorTMC:
             trace = dict(state=state.tolist(), rng_state_base64=rng, warm_start=initial.tolist(),
                          iterations=[], stop="iteration_budget")
             self.diagnostics.append(trace)
+        if self.solve_stats is not None:
+            started_search = time.perf_counter()
+            invalid_candidates = 0
+        stopped_early = False
         best = None
         best_loss = float("inf")
         for iteration in range(cfg.iterations):
@@ -182,6 +192,8 @@ class BehaviorTMC:
                     candidates[5:9, :n] = wave[..., None].expand(-1, -1, self.decoder.u_dim).flatten(1)
             costs = self.costs(state, candidates)
             finite = costs.isfinite()
+            if self.solve_stats is not None:
+                invalid_candidates += len(finite) - int(finite.sum())
             if trace is not None:
                 random_start = (9 if cfg.wave_starts else 5) if iteration == 0 else 1
                 bound_controls = raw[random_start:, :nodes*n].abs()
@@ -196,6 +208,7 @@ class BehaviorTMC:
                     trace["warm_start_cost"] = float(costs[0]) if finite[0] else None
                 trace["iterations"].append(stats)
             if not finite.any():
+                stopped_early = True
                 if trace is not None:
                     trace["stop"] = "no_finite_candidates"
                 break
@@ -227,6 +240,13 @@ class BehaviorTMC:
                                                           selected_loss=float(costs[index])))
             else:
                 trace["stop"] = "no_finite_plan"
+        if self.solve_stats is not None:
+            if self.device.type == "cuda":
+                torch.cuda.synchronize(self.device)
+            self.solve_stats.append(dict(search_seconds=time.perf_counter() - started_search,
+                                         invalid_candidates=invalid_candidates,
+                                         fallback=stopped_early and best is not None,
+                                         failed=best is None))
         if best is None:
             raise FloatingPointError("Pure TMC produced no finite plan")
         plan = best[:n].reshape(cfg.knots, -1)[self.knots]
@@ -263,3 +283,19 @@ def make_lqr(plant, control, target, hold, box):
     policy.parameters = {key: array.tolist() for key, array in
                          zip(("A", "B", "Q", "R", "gain"), (a, b, q, r, gain))}
     return policy
+
+
+class FixedBehaviorRollout(torch.nn.Module):
+    """Adapt a frozen input-first decoder trained on canonical (x0, u) coordinates."""
+
+    def __init__(self, decoder, horizon, x_dim, u_dim):
+        super().__init__()
+        self.decoder = decoder
+        self.horizon, self.x_dim, self.u_dim = horizon, x_dim, u_dim
+
+    def rollout(self, x, u):
+        if u.shape[-2:] != (self.horizon, self.u_dim):
+            raise ValueError("Plan shape does not match the fixed decoder")
+        behavior = self.decoder(torch.cat((x, u.flatten(-2)), dim=-1))
+        tail = behavior[..., self.horizon * self.u_dim + self.x_dim:]
+        return torch.cat((x.unsqueeze(-2), tail.reshape(*x.shape[:-1], self.horizon, self.x_dim)), dim=-2)

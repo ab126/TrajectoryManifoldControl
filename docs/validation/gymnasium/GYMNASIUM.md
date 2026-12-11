@@ -1,5 +1,7 @@
 # Gymnasium TMC benchmark
 
+See the [rollout policy search guide](POLICY_SEARCH.md) for tuning frozen TMC controllers on paired simulator episodes.
+
 Mountain Car and Reacher compare pure TMC with a quadratic chord or intrinsic
 mesh loss, zero input and local discrete LQR. The full design uses three
 independent models and 48 paired resets per system. See the

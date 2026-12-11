@@ -1,5 +1,7 @@
 # Gymnasium system tuning policy
 
+See the [rollout policy search guide](POLICY_SEARCH.md) for tuning frozen TMC controllers on paired simulator episodes.
+
 ## Splits and model fitting
 
 Use only offline development resets to choose the TMC optimizer settings.
