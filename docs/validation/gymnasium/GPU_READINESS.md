@@ -1,16 +1,16 @@
 # Stormtrooper GPU readiness
 
-The administrative boundary is a controlled reboot. GPU validation is pending.
-The sizing benchmark, pilot and full experiment should follow the three-GPU
-smoke check.
+Stormtrooper's three GTX 1080 Ti GPUs passed CUDA and native simulation
+smoke checks after the December 11 reboot. The sizing benchmark, pilot
+and full experiment are ready for separate launches.
 
-## Diagnosis on 2026-12-11
+## Diagnosis before the 2026-12-11 reboot
 
 | Check | Observed |
 | --- | --- |
 | OS and boot | Ubuntu 24.04.5 LTS, kernel `6.8.0-151-generic`, uptime 8 days 21 hours at inspection. `/run/reboot-required` present. |
 | Running module | `580.178.04` from `/proc/driver/nvidia/version`. |
-| Installed driver | `nvidia-driver-580-server`, `libnvidia-compute-580-server` and `nvidia-utils-580-server` at `580.196.07-0ubuntu0.24.04.1`. Canonical-signed, proprietary NVIDIA, modeset, DRM and UVM modules at `580.196.07` for both `6.8.0-151-generic` and `6.8.0-155-generic`. Both kernel images and initrds are present. Secure Boot enabled. Ubuntu prebuilt modules are installed and DKMS is absent. |
+| Installed driver | `nvidia-driver-580-server`, `libnvidia-compute-580-server` and `nvidia-utils-580-server` at `580.196.07-0ubuntu0.24.04.1`. Canonical-signed proprietary NVIDIA, modeset, DRM and UVM modules at `580.196.07` for both `6.8.0-151-generic` and `6.8.0-155-generic`. Both kernel images and initrds are present. Secure Boot enabled. Ubuntu prebuilt modules are installed and DKMS is absent. |
 | Package history | `dpkg.log` records the NVIDIA upgrade at 06:31 UTC on December 5, after this boot. The December 9 update installed the `155` kernel and its NVIDIA packages. |
 | Library resolution | Sanitized `/usr/bin/nvidia-smi` still loads the system `libnvidia-ml.so.1 → libnvidia-ml.so.580.196.07` and returns a driver/library mismatch. The system `libcuda.so.580.196.07` returns error 804 from `cuInit`. No CUDA or LD overrides were set in the inspected shell, and neither the original venv nor its base contained a competing NVML or libcuda. |
 | Device permissions | All three cards are bound to NVIDIA. `/dev/nvidia[0-2]`, `nvidiactl`, `nvidia-uvm` and companion nodes are mode 0666. |
@@ -18,9 +18,9 @@ smoke check.
 
 | GPU PCI bus | UUID | Host kernel minor | CUDA validation |
 | --- | --- | ---: | --- |
-| `0000:01:00.0` | `GPU-e42d7443-0dc2-b4c1-4446-45f90f446fa7` | 2 | Pending |
-| `0000:02:00.0` | `GPU-e77a8c00-4d9f-4fa3-a5c5-995715c1fde3` | 1 | Pending |
-| `0000:03:00.0` | `GPU-fea59111-d87a-24ee-1076-73129202f6de` | 0 | Pending |
+| `0000:01:00.0` | `GPU-e42d7443-0dc2-b4c1-4446-45f90f446fa7` | 2 | Passed on CUDA ordinal 0 |
+| `0000:02:00.0` | `GPU-e77a8c00-4d9f-4fa3-a5c5-995715c1fde3` | 1 | Passed on CUDA ordinal 1 |
+| `0000:03:00.0` | `GPU-fea59111-d87a-24ee-1076-73129202f6de` | 0 | Passed on CUDA ordinal 2 |
 
 The original `saves/gymnasium-venv/bin/python` is Python 3.11.17 and
 imports CPU-only Torch 2.14.1 from the `control311` base. CUDA build is
@@ -28,13 +28,46 @@ imports CPU-only Torch 2.14.1 from the `control311` base. CUDA build is
 The new `saves/gymnasium-cu126/bin/python` is Python 3.11.17 with
 Torch 2.14.1+cu126. Its compiled flags are
 `sm_50 sm_60 sm_70 sm_75 sm_80 sm_86 sm_90`. Pascal compute capability
-6.1 can execute the same-major `sm_60` cubin. CUDA initialization still
-fails on the running host. The system driver and existing CPU environment
-were left intact.
+6.1 can execute the same-major `sm_60` cubin. The same isolated interpreter
+reports three CUDA devices after the reboot.
 [PyTorch official CUDA 12.6 install](https://pytorch.org/get-started/previous-versions/)
 and [NVIDIA cubin compatibility rules](https://docs.nvidia.com/cuda/archive/12.6.1/cuda-c-best-practices-guide/index.html#cuda-binary-cubin-compatibility).
 
-## Repository verification
+## Verified after reboot
+
+Kernel `6.8.0-155-generic` loaded the installed NVIDIA module
+`580.196.07`. NVML enumerated the three PCI buses and UUIDs above, each
+with 11,264 MiB, and reported no active compute processes before the
+checks. The isolated CUDA interpreter used the same wheel and Python
+version as before reboot.
+
+| CUDA device | FP32 matmul, forward, backward, optimizer | Native TMC smoke | Peak utilization | Peak VRAM | Peak temperature | Peak power |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `cuda:0` | Passed | Mountain Car and Reacher | 99% | 205 MiB | 63 °C | 247.74 W |
+| `cuda:1` | Passed | Mountain Car and Reacher | 99% | 205 MiB | 57 °C | 250.66 W |
+| `cuda:2` | Passed | Mountain Car and Reacher | 99% | 205 MiB | 52 °C | 244.03 W |
+
+The independent GPU workloads overlapped for 2.0005 s, with a maximum
+absolute FP32 matmul difference from CPU of 0.0000992 on each card.
+CUDA forward, gradient and parameter updates also matched the CPU
+reference within the check tolerances. Live NVML subscriptions received
+zero Xid critical events on the three devices during the test. The account
+lacks access to historical kernel journal entries.
+[Official NVML event handling](https://docs.nvidia.com/deploy/archive/R550/nvml-api/group__nvmlEvents.html).
+
+The normal `gymnasium_study --system all --profile smoke --device cuda:1,2`
+launch also completed all 32 episodes. Mountain Car ran on CUDA ordinal 1
+and Reacher on ordinal 2. Both fits and all episode traces recorded the
+expected device. Every trajectory and action was finite, no solver failed,
+and all 16 TMC sidecar hashes matched. The same three-device NVML
+subscription recorded zero Xid critical events during the 35 s CLI check.
+
+Host evidence is at `saves/gymnasium-cu126-check-xid-1796974715`
+(`summary.json`, `resources.jsonl`, `xid.json`) and
+`saves/gymnasium-cu126-cli-smoke-1796974715` (`smoke/` and `xid.json`).
+Both runs used revision `e5c6f767`.
+
+## Pre-reboot repository verification
 
 The original interpreter passed 40 focused regression tests. A two-worker
 CPU smoke completed 32 episodes. Trajectories, actions, rewards, goal samples
@@ -44,7 +77,7 @@ smoke helpers for both plants. Both CUDA launchers exited before writing
 output when asked to use the unavailable driver. No GPU computation or
 GPU telemetry could be verified before reboot.
 
-## Administrative boundary
+## Reboot procedure used for this mismatch
 
 Coordinate a maintenance window and confirm active users and jobs have drained.
 Use the first block as an administrator. Reboot only after the workload checks
@@ -104,8 +137,8 @@ against CPU, then overlaps short synchronized matrix workloads on all three.
 Each worker also fits and runs two native steps with both TMC losses on
 Mountain Car and Reacher, using the experiment's FP32 implementation.
 Inspect `summary.json`, `gpu-*.json` and `resources.jsonl` in the output
-directory. The administrator journal command completes the Xid check when
-the launching account lacks visibility. Choose a fresh output directory
+directory. The administrator journal command checks kernel entries when the launching
+account lacks visibility. Choose a fresh output directory
 to rerun the check.
 
 ## Sizing benchmark and experiment commands

@@ -1,6 +1,6 @@
 # Gymnasium extension and TMC debugging plan
 
-**Approved on 2026-12-11.** Implementation is on hold until the user fixes the GPU issue and gives an explicit go signal. The user will launch the pilot and full campaigns after reviewing the smoke results and CLI commands.
+**Approved on 2026-12-11.** The GPU readiness check passed after reboot. Implementation awaits the user’s explicit go signal. The user will launch the pilot and full campaigns after reviewing the smoke results and CLI commands.
 
 The approved scope selects ten **additional** physical systems from the pinned first-party Gymnasium 1.4.0 registry. Keep MountainCarContinuous-v0 and Reacher-v5 as regression controls. Default campaign budget below covers the ten additions. Rerunning both controls at full density would add 7,200 episodes. Registry membership verifies names only. Optional simulator dependencies, feasible bounds and baselines require smoke validation.
 
@@ -45,7 +45,7 @@ Emit a resolved machine-readable manifest and generate the full report appendix 
 
 ## Throughput and restart
 
-The previous campaign used a serial CPU runner with one Torch thread. GPU preparation added device selection and parallel fit workers. See [GPU readiness](GPU_READINESS.md) for the separate validation handoff. The host exposes 20 logical CPUs, 94 GiB RAM and about 131 GiB free on the repository filesystem at inspection. Kernel records show three GTX 1080 Ti GPUs. NVML reports a driver/library mismatch and the benchmark Python reports zero CUDA devices. Verify driver/runtime compatibility and run a real representative inference/fit on every card before enabling GPU work. Host driver changes require separate coordination.
+The previous campaign used a serial CPU runner with one Torch thread. GPU preparation added device selection and parallel fit workers. See [GPU readiness](GPU_READINESS.md) for the separate validation handoff. The host exposes 20 logical CPUs, 94 GiB RAM and about 131 GiB free on the repository filesystem at inspection. After reboot, NVML and the isolated benchmark Python each enumerated three GTX 1080 Ti GPUs. Each passed native smoke fitting and inference, and the normal CLI passed the two-system GPU smoke. Host driver changes require separate coordination.
 
 Schedule independent fits and matched evaluation groups dynamically across CPU workers with private simulator instances, one BLAS/Torch thread per worker and exclusive output ownership. Benchmark worker counts up to the available affinity. Benchmark CPU against persistent per-GPU workers batching candidate rollout/mesh inference and training, with CPU physics in parallel. Check numerical and outcome parity, including near-tied actions. Select the fastest verified end-to-end layout within memory and disk limits. Capture utilization, per-plant throughput, I/O and tail latency. Defer rendering until evaluation completes. Persist atomic fit checkpoints, datasets, episode results and sidecars, validate hashes before marking complete, requeue incomplete work, and expose completed/expected groups, failures, ETA and remaining disk. Only one process aggregates reports. Do not extrapolate the historical two-system runtime to contact-rich systems.
 

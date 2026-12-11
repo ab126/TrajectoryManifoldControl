@@ -65,7 +65,7 @@ Earlier design, tuning and verification are recorded in `docs/codex/LOG.md`.
 
 Proposed ten additional native systems, 10×10 full coverage, reproducible diagnostics and checkpointed parallel execution in `docs/validation/gymnasium/EXTENSION_PLAN.md`. Verified registry via benchmark Python, coverage and CPU device via runner source, and host resources via nproc, procfs, NVML and Torch. Three GPUs enumerated by kernel, zero usable by benchmark Torch. Documentation only. No new simulator tests or runs. The user approved the scope on 2026-12-11. See the hold below for the implementation gate.
 
-## 2026-12-11 — Stormtrooper GPU readiness at reboot boundary
+## 2026-12-11 — Stormtrooper GPU preparation before reboot
 
 - Objective: verify all three Pascal GPUs from the simulation interpreter and
   leave resource sizing, pilot and full profiles ready for the user to launch.
@@ -87,20 +87,37 @@ Proposed ten additional native systems, 10×10 full coverage, reproducible diagn
 - The implementation and checkpoint belong to the same local commit. The
   isolated venv and temporary CPU smoke artifacts are outside tracked content.
   Push requires explicit user authorization.
-- Next action: administrator coordinates and reboots, then use
-  `scripts.gymnasium_gpu_check` and inspect the kernel journal per the
-  handoff. Per-card operation, concurrency, GPU telemetry and Xid status
-  remain unverified. The sizing benchmark, pilot and full experiment were
-  not launched.
+- The administrator rebooted. See the verified results below.
 
 ## 2026-12-11 — Approved Gymnasium extension on hold
 
 - Objective and approved design are in `docs/validation/gymnasium/EXTENSION_PLAN.md`.
   It covers the ten plants, 10×10 full grid, TMC debugging, provenance and
-  checkpointed evaluation. The user will repair the GPU issue and send an
-  explicit go signal before extension implementation starts.
+  checkpointed evaluation. GPU readiness is verified below. An explicit
+  go signal is still pending before extension implementation starts.
 - This update is documentation only. No new tests, implementation,
   simulations or GPU checks were run. The working tree started clean.
-- On the go signal, verify GPU readiness, integrate the approved extension,
-  run smoke and resume checks, and hand back tested CLI commands. The user
-  retains the pilot and full launches.
+- On the go signal, integrate the approved extension, run smoke and resume
+  checks, and hand back tested CLI commands. The user retains the pilot and
+  full launches.
+
+
+## 2026-12-11 — Stormtrooper GPU validation complete
+
+- Reboot loaded matching NVIDIA 580.196.07 on kernel 6.8.0-155-generic.
+  NVML and the actual simulation Python 3.11.17 / Torch 2.14.1+cu126
+  enumerated all three 11 GiB Pascal devices.
+- Each card passed bounded FP32 matmul, forward, backward, optimizer and
+  native Mountain Car and Reacher smoke checks. All three overlapped for
+  2.0005 s with complete telemetry. A live NVML subscription saw zero
+  Xid critical events. The kernel journal is restricted to this account.
+- Normal GPU CLI smoke completed 32/32 episodes on CUDA ordinals 1 and 2,
+  with finite results, no solver failures and 16 verified sidecar hashes.
+  Live NVML Xid capture also passed. The environment passed `pip check`.
+- Results and exact commands are in `docs/validation/gymnasium/GPU_READINESS.md`.
+  Evidence is in `saves/gymnasium-cu126-check-xid-1796974715` and
+  `saves/gymnasium-cu126-cli-smoke-1796974715`, run from `e5c6f767`.
+- No GPU repair blocker remains. Sizing, pilot and full launches remain
+  pending. Extension implementation awaits the explicit go signal. The
+  readiness report and checkpoint are bundled in a local documentation
+  commit. Evidence under `saves/` is outside tracked content.

@@ -903,3 +903,22 @@ Proposed ten additional native systems, 10×10 full coverage, reproducible diagn
   issue and send an explicit go signal before implementation begins.
 - Documentation only. No implementation, tests or campaigns were run.
   The user retains the pilot and full launches after smoke review.
+
+## 2026-12-11 — Stormtrooper GPU repair verified after reboot
+
+- Kernel 6.8.0-155-generic loaded NVIDIA 580.196.07. NVML and the isolated
+  Python 3.11.17 / Torch 2.14.1+cu126 interpreter enumerated three distinct
+  Pascals, each with 11,264 MiB. No active GPU compute jobs were visible
+  before or after the checks.
+- `gymnasium_gpu_check` passed numerical and native simulation checks for
+  each GPU with 2.0005 seconds of shared overlap and full telemetry.
+  Normal `gymnasium_study --system all --profile smoke --device cuda:1,2`
+  passed 32/32 episodes. Verified GPU assignments, finite trajectories and
+  actions, zero solver failures and all 16 sidecar hashes.
+- A live `nvmlEventSetWait_v2` subscription registered Xid critical events
+  for each device and observed none during either run. The user account
+  lacks kernel journal access. `pip check` passed. Evidence is under
+  `saves/gymnasium-cu126-check-xid-1796974715` and
+  `saves/gymnasium-cu126-cli-smoke-1796974715`, on source `e5c6f767`.
+- Updated the GPU handoff and extension gate. No implementation changes in
+  this follow-up. Sizing, pilot and full launches remain pending.
