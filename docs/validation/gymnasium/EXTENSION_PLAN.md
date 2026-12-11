@@ -1,6 +1,8 @@
-# Proposed Gymnasium extension · 2026-12-10
+# Gymnasium extension and TMC debugging plan
 
-Awaiting scope approval. Select ten **additional** physical systems from the pinned first-party Gymnasium 1.4.0 registry. Keep MountainCarContinuous-v0 and Reacher-v5 as regression controls. Default campaign budget below covers the ten additions. Rerunning both controls at full density would add 7,200 episodes. Registry membership verifies names only. Optional simulator dependencies, feasible bounds and baselines require smoke validation.
+**Approved on 2026-12-11.** Implementation is on hold until the user fixes the GPU issue and gives an explicit go signal. The user will launch the pilot and full campaigns after reviewing the smoke results and CLI commands.
+
+The approved scope selects ten **additional** physical systems from the pinned first-party Gymnasium 1.4.0 registry. Keep MountainCarContinuous-v0 and Reacher-v5 as regression controls. Default campaign budget below covers the ten additions. Rerunning both controls at full density would add 7,200 episodes. Registry membership verifies names only. Optional simulator dependencies, feasible bounds and baselines require smoke validation.
 
 ## Proposed systems
 
@@ -31,7 +33,7 @@ Validate contact-consistent resets including root height and clearance, observat
 
 The full grid gives 2.5 times the previous bins per axis, 6.25 times the cells and nine observations per cell per arm. The same three resets recur across fits. Report paired differences and uncertainty with reset and fit dependence explicit. Preserve pairing by seeding the complete initial state and exogenous randomness. Keep development, pilot and full seeds disjoint and version all manifests. Pilot checks all four corners, interior feasibility, success floors/ceilings, timing and storage before freezing full settings.
 
-1. After approval implement native adapters, profile/grid configuration, plant comparators, provenance and diagnostics. Smoke each adapter through normal fit, validation, four arms, reports and native replay. Check reset coordinates at edges, actions, finite losses, solver/fallback counts, deterministic replay, goal/dwell calculations, matched groups, and legacy control regressions. Inject an interrupted write and verify restart and hash validation.
+1. After the explicit go signal, implement native adapters, profile/grid configuration, plant comparators, provenance and diagnostics. Smoke each adapter through normal fit, validation, four arms, reports and native replay. Check reset coordinates at edges, actions, finite losses, solver/fallback counts, deterministic replay, goal/dwell calculations, matched groups, and legacy control regressions. Inject an interrupted write and verify restart and hash validation.
 2. Deliver smoke evidence, provisional per-system time and disk estimates, and tested CLI commands for preflight, pilot, full, status, resume and report-only on fresh output roots. User inspects and launches campaigns. After pilot, update wall-time and storage projections using measured fit time, episodes/s, sidecar bytes and worker scaling by plant. Review pilot before freezing the full run.
 3. Report per-cell counts, successes, uncertainty, paired arm comparisons, reward, tracking, time-to-goal, dwell, termination cause and runtime. Render the same scales across controller panels, with failure examples traceable to episode, checkpoint and replan.
 
@@ -43,7 +45,7 @@ Emit a resolved machine-readable manifest and generate the full report appendix 
 
 ## Throughput and restart
 
-The current runner is serial and records CPU with one Torch thread. The host exposes 20 logical CPUs, 94 GiB RAM and about 131 GiB free on the repository filesystem at inspection. Kernel records show three GTX 1080 Ti GPUs. NVML reports a driver/library mismatch and the benchmark Python reports zero CUDA devices. Verify driver/runtime compatibility and run a real representative inference/fit on every card before enabling GPU work. Host driver changes require separate coordination.
+The previous campaign used a serial CPU runner with one Torch thread. GPU preparation added device selection and parallel fit workers. See [GPU readiness](GPU_READINESS.md) for the separate validation handoff. The host exposes 20 logical CPUs, 94 GiB RAM and about 131 GiB free on the repository filesystem at inspection. Kernel records show three GTX 1080 Ti GPUs. NVML reports a driver/library mismatch and the benchmark Python reports zero CUDA devices. Verify driver/runtime compatibility and run a real representative inference/fit on every card before enabling GPU work. Host driver changes require separate coordination.
 
 Schedule independent fits and matched evaluation groups dynamically across CPU workers with private simulator instances, one BLAS/Torch thread per worker and exclusive output ownership. Benchmark worker counts up to the available affinity. Benchmark CPU against persistent per-GPU workers batching candidate rollout/mesh inference and training, with CPU physics in parallel. Check numerical and outcome parity, including near-tied actions. Select the fastest verified end-to-end layout within memory and disk limits. Capture utilization, per-plant throughput, I/O and tail latency. Defer rendering until evaluation completes. Persist atomic fit checkpoints, datasets, episode results and sidecars, validate hashes before marking complete, requeue incomplete work, and expose completed/expected groups, failures, ETA and remaining disk. Only one process aggregates reports. Do not extrapolate the historical two-system runtime to contact-rich systems.
 

@@ -63,7 +63,7 @@ Earlier design, tuning and verification are recorded in `docs/codex/LOG.md`.
 
 ## 2026-12-10 — Gymnasium extension planning
 
-Proposed ten additional native systems, 10×10 full coverage, reproducible diagnostics and checkpointed parallel execution in `docs/validation/gymnasium/EXTENSION_PLAN.md`. Verified registry via benchmark Python, coverage and CPU device via runner source, and host resources via nproc, procfs, NVML and Torch. Three GPUs enumerated by kernel, zero usable by benchmark Torch. Documentation only. No new simulator tests or runs. Next action awaits user approval, followed by adapter implementation, smoke validation and CLI handoff.
+Proposed ten additional native systems, 10×10 full coverage, reproducible diagnostics and checkpointed parallel execution in `docs/validation/gymnasium/EXTENSION_PLAN.md`. Verified registry via benchmark Python, coverage and CPU device via runner source, and host resources via nproc, procfs, NVML and Torch. Three GPUs enumerated by kernel, zero usable by benchmark Torch. Documentation only. No new simulator tests or runs. The user approved the scope on 2026-12-11. See the hold below for the implementation gate.
 
 ## 2026-12-11 — Stormtrooper GPU readiness at reboot boundary
 
@@ -92,3 +92,15 @@ Proposed ten additional native systems, 10×10 full coverage, reproducible diagn
   handoff. Per-card operation, concurrency, GPU telemetry and Xid status
   remain unverified. The sizing benchmark, pilot and full experiment were
   not launched.
+
+## 2026-12-11 — Approved Gymnasium extension on hold
+
+- Objective and approved design are in `docs/validation/gymnasium/EXTENSION_PLAN.md`.
+  It covers the ten plants, 10×10 full grid, TMC debugging, provenance and
+  checkpointed evaluation. The user will repair the GPU issue and send an
+  explicit go signal before extension implementation starts.
+- This update is documentation only. No new tests, implementation,
+  simulations or GPU checks were run. The working tree started clean.
+- On the go signal, verify GPU readiness, integrate the approved extension,
+  run smoke and resume checks, and hand back tested CLI commands. The user
+  retains the pilot and full launches.

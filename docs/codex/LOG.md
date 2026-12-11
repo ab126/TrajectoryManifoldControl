@@ -895,3 +895,11 @@ Proposed ten additional native systems, 10×10 full coverage, reproducible diagn
 - CUDA study and gpu-check entry points stopped before creating output.
   No sizing sweep, pilot or full experiment was launched. Stopped short of
   sudo/reboot. The handoff is `docs/validation/gymnasium/GPU_READINESS.md`.
+
+## 2026-12-11 — Scope approved, implementation held
+
+- Recorded approval in `docs/validation/gymnasium/EXTENSION_PLAN.md` and
+  linked the separate GPU readiness handoff. The user will fix the GPU
+  issue and send an explicit go signal before implementation begins.
+- Documentation only. No implementation, tests or campaigns were run.
+  The user retains the pilot and full launches after smoke review.
