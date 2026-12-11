@@ -1035,3 +1035,43 @@ Proposed ten additional native systems, 10×10 full coverage, reproducible diagn
 - Generated report and its reproduction script are in the ignored
   analysis directory. No tracked experiment code changes or outstanding
   report verification.
+
+## 2026-12-11 — Adaptive two-system TMC tuning
+
+- Stormtrooper exposed 20 allocated CPUs, three idle GTX 1080 Ti devices,
+  90 GiB available memory and 112 GiB free disk. Archived CPU rollouts
+  at the pilot settings took 0.88–1.10 s each. Estimated a few wall-clock
+  minutes with eight CPU workers and ran the frozen `2c460e4c` random
+  pilot through user systemd. It finished in 1m43s with 828 unique
+  episodes and 360 paired rows in `saves/gymnasium-policy-search-pilot/pilot`.
+- Added `scripts.gymnasium_adaptive` and automated report and diagnostics
+  commands. Optuna 4.8.0 stores one global and two individual studies per
+  objective in SQLite. The 50-proposal budget per objective split
+  25 global, 13 Acrobot and 12 Pendulum. The detached run finished in
+  2m39s. Warm-started 384 unique tuning rows without reading random test
+  data, completed all 100 new trials with zero pruned, and recorded
+  1,416 new episodes and 480 test paired rows. Validation and test use
+  seed banks starting at 1700000 and 1701000.
+- Every QR Pendulum arm scored 30/30 on the adaptive test. All Acrobot
+  arms scored 0/30. Pendulum intrinsic TPE individual scored 4/30,
+  matching default and random, and TPE global scored 3/30. No hard
+  violations or fallback. See
+  `saves/gymnasium-policy-search-adaptive/REPORT.md`, `convergence.png`,
+  `importance.csv` and `configs.json`.
+- All 21 previously inspected Pendulum and Acrobot smoke test episodes
+  reached the cap with zero dwell and zero numerical or fallback events.
+  In the smoke, mean replan-prefix angle error was 0.037–0.053 rad
+  and Acrobot tip error 0.056–0.077 link lengths. The random pilot's
+  local model errors were smaller, but both Acrobot objectives still
+  scored 0/96 on tuning. Horizon and input cost were sufficient
+  for robust pilot QR Pendulum, with no basis to blame short episodes
+  or a known numerical solve failure. CEM solution quality and longer
+  horizon forecast error were not isolated. No expanded search ran.
+- Verified 39 tests in the Stormtrooper venv and checked the adaptive
+  data for fresh disjoint seeds, paired resets, sealed test ordering,
+  all denominators and no-op resume. Report-only and resume produced
+  byte-identical CSVs, PNG and Markdown without rewriting episodes.
+  A deadline exercise stopped before launching additional simulations
+  and preserved its partial SQLite study and report.
+- The documentation includes launch, status, exact resume and report
+  commands. No 12-system policy search was launched.

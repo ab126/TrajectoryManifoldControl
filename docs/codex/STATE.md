@@ -1,5 +1,37 @@
 # Current checkpoint — 2026-12-11
 
+## Adaptive Pendulum and Acrobot tuning
+
+- Completed the random pilot from `2c460e4c` on Stormtrooper with eight
+  CPU workers in 1m43s. It produced 828 unique episodes.
+- Completed the detached Optuna TPE pilot in 2m39s under the 24-hour
+  cap. It reused 384 random tuning episodes, completed 50 additional
+  proposals per objective across six studies, and wrote 1,416 new
+  episodes (600 tuning, 456 validation, 360 test). No trial met the
+  conservative pruning bound.
+- The fresh paired test showed 30/30 Pendulum successes for every QR
+  arm and 0/30 Acrobot successes for every arm. Intrinsic Pendulum
+  succeeded 4/30 on default, random selections and TPE individual, and
+  3/30 on TPE global. No hard violations or fallback occurred. The
+  validated TPE individual did improve time slightly at unchanged success
+  versus the default. The search space stayed at horizon and input cost.
+- The old smoke test failures all reached their caps with zero goal
+  dwell. Applied-input forecasts showed meaningful smoke model error at
+  replan length, while the better local pilot fits still did not resolve
+  Acrobot or intrinsic Pendulum. See the failure analysis for saturation
+  and the limits of attributing failures to episode length or search.
+- Verified 39 focused tests, distinct fresh splits, locked selections,
+  paired resets, all test denominators, and byte-identical reports on
+  report-only and resume with no episode rewrites. A separate deadline
+  exercise preserved SQLite and progress without starting episodes.
+- Outputs live in ignored `saves/gymnasium-policy-search-adaptive`
+  and `saves/gymnasium-policy-search-diagnostics`. No 12-system policy
+  search was launched. Code, tests and the handoff are committed together.
+- If another development round is requested, use fresh banks and isolate
+  forecast error at planning horizon from cost design and optimizer
+  quality before expanding the search. The frozen final test cannot
+  inform that search.
+
 ## Gymnasium episode policy search
 
 - Implemented frozen-model episode tuning for QR and intrinsic TMC through

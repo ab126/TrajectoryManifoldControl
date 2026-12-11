@@ -191,3 +191,75 @@ declares `kind: canonical_fixed_mlp` and `horizon`. Supply a frozen Tanh
 matching plant metadata. Supply each additional horizon at a separate
 frozen root. The optional `input_metric` mapping declares support by
 objective using `tmc_quadratic` and `tmc_intrinsic` keys.
+
+## Adaptive pilot with Optuna
+
+The optional TPE launcher reuses compatible random tuning rows as complete
+Optuna observations. It reads no random validation or test rows. It checks
+the baseline's source hashes, dependency versions, checkpoint hashes and
+effective settings before reuse. For each objective, 50 additional proposals
+are divided into 25 global trials, 13 Acrobot trials and 12 Pendulum trials.
+Each study uses a categorical horizon multiplier over supported horizons
+and a bounded log input multiplier. This pilot keeps terminal costs, state
+weights and solver parameters fixed.
+
+The global and individual studies use separate samplers and share cached
+episodes only when the effective config and seed match. TPE sees a scalar
+that preserves the success, normalized time and tracking ordering exactly.
+The first two tuning seeds are evaluated before the remaining pair. A trial
+is pruned only if perfect performance on its remaining seeds could still
+leave it strictly below the success counts of three completed trials.
+`--no-prune` disables this check for a new run.
+
+Random and TPE shortlists are validated on the same 12 fresh seeds. Five
+arms go into the same 30-seed test after validation is locked. These are
+the default, random global and individual selections, and TPE global and
+individual selections. Test metrics never update the studies. The default
+adaptive seed bank starts at 1700000 for validation and 1701000 for test.
+For a new campaign after seeing those results, use a different
+`--seed-bank` and output directory.
+
+The runner stores six studies in SQLite and writes `progress.json` after
+each cohort. The total wall-clock allowance starts when it writes the run
+manifest and includes pauses and shared worker time. It stops starting
+episodes at the deadline. The detached service also enforces a 24-hour
+runtime limit. Resume uses the same baseline, output, seed bank, trial
+budget, worker count and pruning settings. A budget-exhausted run can
+resume with a larger explicit `--hours` allowance measured from its
+original start time. After selection is locked, resume only completes
+the pending tests and reports.
+
+```bash
+cd /home/ab126/projects/TrajectoryManifoldControl
+source saves/gymnasium-cu126/bin/activate
+python -m pip install -r docs/validation/gymnasium/requirements-optuna.txt
+
+# Initial launch or resume once the random pilot has completed.
+systemd-run --user --unit=tmc-policy-adaptive-pilot --working-directory="$PWD" \
+  --property=RuntimeMaxSec=24h --setenv=OMP_NUM_THREADS=1 \
+  --setenv=OPENBLAS_NUM_THREADS=1 --setenv=MKL_NUM_THREADS=1 \
+  "$PWD/saves/gymnasium-cu126/bin/python" -m scripts.gymnasium_adaptive \
+  --baseline "$PWD/saves/gymnasium-policy-search-pilot/pilot" \
+  --output "$PWD/saves/gymnasium-policy-search-adaptive" \
+  --workers 8 --trials-per-objective 50 --hours 24
+
+# Monitor aggregate state and rebuild the report when the service is idle.
+systemctl --user status tmc-policy-adaptive-pilot --no-pager
+cat saves/gymnasium-policy-search-adaptive/progress.json
+python -m scripts.gymnasium_adaptive \
+  --baseline saves/gymnasium-policy-search-pilot/pilot \
+  --output saves/gymnasium-policy-search-adaptive --report-only
+
+# Reproduce smoke, tuning and optional completed-test diagnostics.
+python -m scripts.gymnasium_policy_failures \
+  --smoke saves/gymnasium-policy-search-smoke-v1/smoke \
+  --pilot saves/gymnasium-policy-search-pilot/pilot \
+  --adaptive saves/gymnasium-policy-search-adaptive \
+  --output saves/gymnasium-policy-search-diagnostics
+```
+
+`REPORT.md` links the convergence figure, fANOVA importance, trial
+history, paired test differences and effective recommended configs.
+The failure diagnostics reproduce one-step and replan-prefix model errors
+under the applied controls. They also show time caps, goal dwell, late
+progress, actuator saturation, numerical failures and fallback use.
