@@ -173,3 +173,14 @@ Proposed ten additional native systems, 10×10 full coverage, reproducible diagn
   campaigns and pilot relaunch are pending user launch. No technical
   pilot blocker remains in the verified paths. Code and handoff are
   in the local commit. Existing explicit push authorization applies.
+
+## 2026-12-11 — Full launch handoff
+
+- Verified all-ten full preflight on the repaired checkout for a fresh
+  `saves/gymnasium-extension-full-v2-all` root. The selected allocation
+  exposes all three CUDA devices and 17 CPU evaluation workers. Confirmed
+  10×10 cells and 3,600 episodes per plant, 36,000 total.
+- Saved exact launch/resume, status and report commands in
+  `docs/validation/gymnasium/EXTENSION_LAUNCH.md`. Preflight wrote no
+  campaign output. The user retains the full launch. Full runtime and
+  storage remain unmeasured.

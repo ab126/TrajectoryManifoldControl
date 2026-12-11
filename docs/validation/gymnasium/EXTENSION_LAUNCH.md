@@ -78,4 +78,29 @@ The original ten-plant smoke artifacts are under `saves/gymnasium-extension-smok
 
 The repair smoke completed 48/48 episodes across Pusher, Humanoid Standup and Double Pendulum with zero solver failures. Its reports are under `saves/gymnasium-contact-smoke-v1/smoke`. A bounded pilot-budget check fitted and validated all ten plants and ran one four-arm paired group per plant. The corrected Double Pendulum collector supplied 133 pilot and 373 full held-out 12-step windows. The original pilot and full campaigns were separate from these checks.
 
-The full configuration can be checked with the same command structure and `--profile full --preflight`, a separate output root, and full-profile probe seeds such as `830000`, `830055` and `830099`. Freeze final plant selection, controller budgets and resource choices after the pilot review.
+## Full launch
+
+The preflight verified 36,000 episodes across all ten extension plants. Each plant uses a 10×10 grid, three shared resets per cell, three fits and four controller arms. The command selects all three GPUs plus 17 CPU workers. Full wall time and disk usage depend on pilot throughput and diagnostic sizes.
+
+```bash
+PY=saves/gymnasium-cu126/bin/python
+OUT=saves/gymnasium-extension-full-v2-all
+DEVICE=(--device all --cpu-workers 17)
+PROBES=(--probe-seed 830000 --probe-seed 830055 --probe-seed 830099)
+
+# Validate the allocation and coverage without launching.
+"$PY" -m scripts.gymnasium_study --system extension --profile full \
+  --output "$OUT" "${DEVICE[@]}" "${PROBES[@]}" --preflight
+
+# Launch. Repeat this exact command to resume.
+"$PY" -m scripts.gymnasium_study --system extension --profile full \
+  --output "$OUT" "${DEVICE[@]}" "${PROBES[@]}"
+
+# Monitor from another terminal.
+"$PY" -m scripts.gymnasium_study --system extension --profile full \
+  --output saves/gymnasium-extension-full-v2-all --status
+
+# Regenerate reports after evaluation. Add --render to export native media.
+"$PY" -m scripts.gymnasium_study --system extension --profile full \
+  --output "$OUT" --report-only
+```
