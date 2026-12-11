@@ -95,6 +95,8 @@ def test_paired_evaluation_with_reused_controller(key):
         held = collect(env, task, [100000], 5)
         model = fit(train, SMALL, 0)
         scores = validate(model, held, SMALL.horizon, task.error_metrics)
+        bounded = validate(model, held, SMALL.horizon, task.error_metrics, inference_batch_size=1)
+        np.testing.assert_allclose([row["rmse"] for row in bounded], [row["rmse"] for row in scores], atol=1e-6)
         assert {s["horizon"] for s in scores} == {1, 2}
         assert {s["predictor"] for s in scores} == {"Learned transition", "Persistence"}
         assert np.isfinite([s["rmse"] for s in scores]).all()
@@ -105,6 +107,10 @@ def test_paired_evaluation_with_reused_controller(key):
         assert episodes[0]["reset_context"] == episodes[1]["reset_context"]
         assert np.asarray(episodes[0]["actions"]).shape == (3, env.action_space.low.size)
         assert np.count_nonzero(episodes[1]["actions"]) == 0
+
+        bounded_episode = evaluate(env, replace(task, steps=3), decoder, SMALL, "learned_mpc", 100001,
+                                   inference_batch_size=2)
+        np.testing.assert_allclose(bounded_episode["actions"], episodes[0]["actions"], atol=1e-6)
 
 
 def test_reacher_installed_coordinates():
@@ -184,6 +190,10 @@ def test_intrinsic_loss_uses_free_interior_nodes():
     bent = mesh.costs(start, torch.tensor([[0., 0., 0., 0., 1., 0.]]))
     torch.testing.assert_close(direct, optimal_straight_path)
     assert bent.item() > direct.item()
+
+    batched = BehaviorTMC(*args, "intrinsic", 0, inference_batch_size=1)
+    candidates = torch.linspace(-1, 1, 18).reshape(3, 6)
+    torch.testing.assert_close(batched.costs(start, candidates), mesh.costs(start, candidates))
 
 
 def test_coverage_counts_and_media_selection():

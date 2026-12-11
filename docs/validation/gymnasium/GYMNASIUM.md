@@ -14,6 +14,9 @@ See the [TMC debugging report](TMC_DEBUGGING-Dec07.md) for diagnostic logging an
 
 ## Stormtrooper commands
 
+See the [GPU readiness report](GPU_READINESS.md) for the driver evidence,
+CUDA environment, post-reboot checks and sizing and experiment commands.
+
 Use the existing CPU environment. If recreating it, install the simulator
 and optional media dependencies in the benchmark venv.
 

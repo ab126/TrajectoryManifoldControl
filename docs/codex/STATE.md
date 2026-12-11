@@ -64,3 +64,31 @@ Earlier design, tuning and verification are recorded in `docs/codex/LOG.md`.
 ## 2026-12-10 — Gymnasium extension planning
 
 Proposed ten additional native systems, 10×10 full coverage, reproducible diagnostics and checkpointed parallel execution in `docs/validation/gymnasium/EXTENSION_PLAN.md`. Verified registry via benchmark Python, coverage and CPU device via runner source, and host resources via nproc, procfs, NVML and Torch. Three GPUs enumerated by kernel, zero usable by benchmark Torch. Documentation only. No new simulator tests or runs. Next action awaits user approval, followed by adapter implementation, smoke validation and CLI handoff.
+
+## 2026-12-11 — Stormtrooper GPU readiness at reboot boundary
+
+- Objective: verify all three Pascal GPUs from the simulation interpreter and
+  leave resource sizing, pilot and full profiles ready for the user to launch.
+- Verified root cause: after the Dec 5 update, loaded proprietary NVIDIA
+  module 580.178.04 mismatches 580.196.07 NVML/libcuda and on-disk modules
+  for kernels 151 and 155. Three GTX 1080 Ti PCI functions and UUIDs remain
+  visible. No user-local library conflict was found. Current CUDA init returns 804.
+- Preserved the CPU environment. Isolated `saves/gymnasium-cu126` uses
+  Python 3.11.17, official Torch 2.14.1+cu126 and compiled sm_60.
+  The reproducible package lock and admin/launch instructions are in
+  `docs/validation/gymnasium/GPU_READINESS.md`.
+- Prepared the Gymnasium device selection, spawn fit workers, batching,
+  sizing/telemetry, and bounded three-GPU validation entry point.
+- Verified 40 CPU-environment regressions, 23 isolated-environment tests on
+  CPU, and a two-worker 32-episode CPU smoke with exact archived trajectory,
+  action, reward and outcome equality. The two-step CPU smoke helpers for
+  both native plants and CPU telemetry also passed in the isolated venv.
+  Both CUDA entry points failed explicitly before writing output.
+- The implementation and checkpoint belong to the same local commit. The
+  isolated venv and temporary CPU smoke artifacts are outside tracked content.
+  Push requires explicit user authorization.
+- Next action: administrator coordinates and reboots, then use
+  `scripts.gymnasium_gpu_check` and inspect the kernel journal per the
+  handoff. Per-card operation, concurrency, GPU telemetry and Xid status
+  remain unverified. The sizing benchmark, pilot and full experiment were
+  not launched.

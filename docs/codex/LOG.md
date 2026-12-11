@@ -873,3 +873,25 @@ parameters to controllers.
 ## 2026-12-10 — Gymnasium extension planning
 
 Proposed ten additional native systems, 10×10 full coverage, reproducible diagnostics and checkpointed parallel execution in `docs/validation/gymnasium/EXTENSION_PLAN.md`. Verified registry via benchmark Python, coverage and CPU device via runner source, and host resources via nproc, procfs, NVML and Torch. Three GPUs enumerated by kernel, zero usable by benchmark Torch. Documentation only. No new simulator tests or runs. Next action awaits user approval, followed by adapter implementation, smoke validation and CLI handoff.
+
+## 2026-12-11 — Stormtrooper driver diagnosis and environment
+
+- `lspci -Dnnk -d 10de:` and procfs identified three distinct GTX 1080 Ti
+  PCI functions/UUIDs. `modinfo` found signed 580.196.07 proprietary
+  modules on both installed kernels. Clean-environment NVML still failed.
+  Package logs place the 580.178.04 → 580.196.07 upgrade after boot.
+- Installed official PyTorch 2.14.1+cu126 in a separate Python 3.11.17 venv
+  and verified compiled sm_60. Kept system and CPU environment intact.
+- Added explicit CPU/CUDA selection, one spawn worker per selected GPU,
+  independent fits, configurable batches, resource sizing and telemetry,
+  and a bounded three-card validator with a native closed-loop smoke.
+  Kept the existing experiment profiles, fit defaults and frozen settings.
+- `pytest` passed 40 focused tests with `saves/gymnasium-venv/bin/python`
+  and 23 with `saves/gymnasium-cu126/bin/python` on CPU. The two-worker
+  `gymnasium_study --profile smoke --device cpu --workers 2` produced 32/32
+  episodes, all equal to the archived CPU smoke on states, actions, rewards,
+  goal samples and endings. The CUDA venv passed `pip check` and ran the
+  two-step native smoke on CPU for both plants. CPU telemetry sampled.
+- CUDA study and gpu-check entry points stopped before creating output.
+  No sizing sweep, pilot or full experiment was launched. Stopped short of
+  sudo/reboot. The handoff is `docs/validation/gymnasium/GPU_READINESS.md`.

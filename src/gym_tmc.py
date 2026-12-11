@@ -1,5 +1,6 @@
 """Bounded TMC on the learned behavior manifold, with chord and path losses."""
 from dataclasses import dataclass
+from itertools import chain
 import base64
 import time
 
@@ -31,25 +32,43 @@ class TMCConfig:
             raise ValueError("Invalid TMC optimizer configuration")
 
 
+class BatchedBehaviorDecoder(CanonicalBehaviorDecoder):
+    """Bound rollout batches while keeping the same model and candidate order."""
+
+    def __init__(self, transition, horizon, batch_size):
+        super().__init__(transition, horizon)
+        self.batch_size = batch_size
+
+    def rollout(self, x, u):
+        if u.ndim == 3 and len(u) > self.batch_size:
+            rollout = super().rollout
+            return torch.cat([rollout(head, actions)
+                              for head, actions in zip(x.split(self.batch_size), u.split(self.batch_size))])
+        return super().rollout(x, u)
+
+
 class BehaviorTMC:
     """Optimize bounded plans and, for intrinsic loss, free interior path nodes."""
 
-    def __init__(self, model, control, weights, target, hold, box, config, objective, seed, *, diagnostics=None, capture_candidates=False):
+    def __init__(self, model, control, weights, target, hold, box, config, objective, seed, *, diagnostics=None, capture_candidates=False, inference_batch_size=None):
         self.decoder = CanonicalBehaviorDecoder(model, config.horizon)
         self.control, self.config, self.objective = control, config, objective
         self.box = box
         self.diagnostics = diagnostics
         self.capture_candidates = capture_candidates
-        self.goal = torch.as_tensor(target, dtype=torch.float32)
+        tensor = next(chain(model.parameters(), model.buffers()), None)
+        self.device = tensor.device if tensor is not None else torch.device("cpu")
+        self.inference_batch_size = inference_batch_size
+        self.goal = torch.as_tensor(target, dtype=torch.float32, device=self.device)
         unit = 2 * (hold.reshape(box.shape) - box.low) / (box.high - box.low) - 1
-        self.hold = torch.as_tensor(unit.reshape(-1), dtype=torch.float32).clamp(-1, 1)
-        self.generator = torch.Generator().manual_seed(seed)
-        self.knots = (torch.arange(config.horizon) * config.knots // config.horizon).long()
-        self.fractions = torch.arange(1, config.mesh, dtype=torch.float32) / config.mesh
-        self.chart_scale = config.interior_scale * torch.tensor(control.chart_scale)
+        self.hold = torch.as_tensor(unit.reshape(-1), dtype=torch.float32, device=self.device).clamp(-1, 1)
+        self.generator = torch.Generator(device=self.device).manual_seed(seed)
+        self.knots = (torch.arange(config.horizon, device=self.device) * config.knots // config.horizon).long()
+        self.fractions = torch.arange(1, config.mesh, dtype=torch.float32, device=self.device) / config.mesh
+        self.chart_scale = config.interior_scale * torch.tensor(control.chart_scale, device=self.device)
         self.weights = torch.tensor([config.action_weight] * (config.horizon * self.decoder.u_dim)
                                     + list(weights) * config.horizon
-                                    + [w * config.terminal_factor for w in weights])
+                                    + [w * config.terminal_factor for w in weights], device=self.device)
         with torch.no_grad():
             self.goal_behavior = self.behavior(self.goal, self.hold.expand(config.horizon, -1))
         self.plan = None
@@ -75,7 +94,14 @@ class BehaviorTMC:
             offsets = candidates[:, nodes * count:].reshape(population, nodes - 1, -1)
             interior = self.control.embed(midpoint + offsets * self.chart_scale, state)
             starts = torch.cat((starts, interior), dim=-2)
-        decoded = self.behavior(starts, actions)
+        batch = self.inference_batch_size
+        if batch and population * nodes > batch:
+            decoded = torch.cat([self.behavior(head, inputs)
+                                 for head, inputs in zip(starts.flatten(0, 1).split(batch),
+                                                         actions.flatten(0, 1).split(batch))])
+            decoded = decoded.reshape(population, nodes, -1)
+        else:
+            decoded = self.behavior(starts, actions)
         endpoint = self.goal_behavior.expand(population, 1, -1)
         return torch.cat((decoded, endpoint), dim=-2)
 
@@ -92,7 +118,7 @@ class BehaviorTMC:
         actions = behaviors[:, :inputs_end].reshape(-1, horizon, u_dim)
         states = behaviors[:, inputs_end:].reshape(-1, horizon + 1, x_dim)
         terms = (len(behaviors) - 1) * behaviors.diff(dim=0).square() * self.weights
-        normalized = actions[0].numpy()
+        normalized = actions[0].cpu().numpy()
         return dict(
             selected_candidate=candidate.tolist(),
             native_plan=[native_action(self.box, action).reshape(-1).tolist() for action in normalized],
@@ -110,13 +136,13 @@ class BehaviorTMC:
     @torch.no_grad()
     def solve(self, state, initial):
         cfg = self.config
-        state = torch.as_tensor(state, dtype=torch.float32)
+        state = torch.as_tensor(state, dtype=torch.float32, device=self.device)
         nodes = cfg.mesh if self.objective == "intrinsic" else 1
         n = cfg.knots * self.decoder.u_dim
-        initial_knots = initial[(torch.arange(cfg.knots) * cfg.horizon + cfg.knots - 1) // cfg.knots]
-        fraction = (torch.arange(nodes) / nodes)[:, None, None]
+        initial_knots = initial[(torch.arange(cfg.knots, device=self.device) * cfg.horizon + cfg.knots - 1) // cfg.knots]
+        fraction = (torch.arange(nodes, device=self.device) / nodes)[:, None, None]
         middle = (1 - fraction) * initial_knots + fraction * self.hold
-        mean = torch.cat((middle.flatten(), torch.zeros((nodes - 1) * len(self.chart_scale))))
+        mean = torch.cat((middle.flatten(), torch.zeros((nodes - 1) * len(self.chart_scale), device=self.device)))
         std = torch.full_like(mean, .75)
         trace = None
         if self.diagnostics is not None:
@@ -128,7 +154,7 @@ class BehaviorTMC:
         best = None
         best_loss = float("inf")
         for iteration in range(cfg.iterations):
-            noise = torch.randn((cfg.population, len(mean)), generator=self.generator)
+            noise = torch.randn((cfg.population, len(mean)), generator=self.generator, device=self.device)
             raw = mean + std * noise
             candidates = raw.clamp(-1, 1)
             candidates[0] = mean
@@ -140,7 +166,7 @@ class BehaviorTMC:
                 candidates[1:5, :n] = torch.stack((pulse, -pulse, torch.ones_like(pulse),
                                                     -torch.ones_like(pulse))).flatten(1)
                 if cfg.wave_starts:
-                    phase = 2 * torch.pi * (torch.arange(cfg.knots) + .5) / cfg.knots
+                    phase = 2 * torch.pi * (torch.arange(cfg.knots, device=self.device) + .5) / cfg.knots
                     wave = torch.stack((phase.sin(), -phase.sin(), phase.cos(), -phase.cos()))
                     candidates[5:9] = mean
                     candidates[5:9, :n] = wave[..., None].expand(-1, -1, self.decoder.u_dim).flatten(1)
@@ -155,7 +181,7 @@ class BehaviorTMC:
                                                       if bound_controls.numel() else None))
                 if self.capture_candidates:
                     stats.update(candidates=candidates.tolist(),
-                                 costs=[float(cost) if good else None for cost, good in zip(costs, finite)])
+                                 costs=[cost if good else None for cost, good in zip(costs.tolist(), finite.tolist())])
                 if iteration == 0:
                     trace["warm_start_cost"] = float(costs[0]) if finite[0] else None
                 trace["iterations"].append(stats)
@@ -198,7 +224,7 @@ class BehaviorTMC:
                     self.diagnostics[-1]["step"] = k
             self.solve_count += 1
         self.last = self.plan[k % cfg.replan]
-        return native_action(self.box, self.last.numpy())
+        return native_action(self.box, self.last.cpu().numpy())
 
 
 def make_lqr(plant, control, target, hold, box):
