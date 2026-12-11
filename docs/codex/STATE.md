@@ -41,3 +41,18 @@
   [the debugging report](../validation/gymnasium/TMC_DEBUGGING-Dec07.md).
 - See [LOG.md](LOG.md) for prior decisions, GPU verification, evidence
   paths and test history.
+
+## 2026-12-11 — Full extension campaign completion verified
+
+- User-launched `saves/gymnasium-extension-full-v2-all/full` is complete
+  at source `73af81f9`. Verified 36,000/36,000 unique episodes,
+  9,000/9,000 paired groups, 30 fits and validations, ten system reports
+  and diagnostic summaries, and 18,000 diagnostic sidecar files.
+  Each controller has nine observed trials in every cell. The saved
+  episode CSVs record zero solver failures.
+- The original extension pilot stopped at 0/800. Its separate repaired
+  validation exercise completed one four-arm group per plant (40 episodes).
+  The legacy Mountain Car/Reacher full run is complete (1,152 episodes).
+  Separate policy-search artifacts are smoke runs. No new runs launched.
+- No remaining full extension launch work. The existing reports are ready
+  to inspect. This was a status and artifact inventory check.
