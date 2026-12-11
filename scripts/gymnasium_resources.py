@@ -23,6 +23,8 @@ def positive_int(value):
 def execution_arguments(parser):
     parser.add_argument("--device", default="cpu", help="cpu, cuda:0, cuda:0,1, or all (exactly three visible GPUs)")
     parser.add_argument("--workers", type=positive_int, help="CPU fit workers, or number of selected GPUs")
+    parser.add_argument("--cpu-workers", type=int, default=0,
+                        help="additional CPU fit workers when using CUDA")
     parser.add_argument("--fit-batch-size", type=positive_int, default=128,
                         help="training minibatch size (default 128, changing it changes the fit)")
     parser.add_argument("--inference-batch-size", type=positive_int, help="maximum rollout examples per inference batch")
@@ -137,7 +139,7 @@ def initialize_worker(device):
 
 
 @contextmanager
-def worker_pools(devices, workers):
+def worker_pools(devices, workers, cpu_workers=0):
     for key in THREAD_VARIABLES:
         os.environ[key] = "1"
     ctx = mp.get_context("spawn")
@@ -146,18 +148,23 @@ def worker_pools(devices, workers):
             pool = stack.enter_context(ProcessPoolExecutor(workers, mp_context=ctx, initializer=configure_worker))
             yield {"cpu": pool}
         else:
-            yield {device: stack.enter_context(ProcessPoolExecutor(
+            pools = {device: stack.enter_context(ProcessPoolExecutor(
                 1, mp_context=ctx, initializer=initialize_worker, initargs=(device,)))
-                for device in devices}
+                     for device in devices}
+            if cpu_workers:
+                pools["cpu"] = stack.enter_context(ProcessPoolExecutor(
+                    cpu_workers, mp_context=ctx, initializer=configure_worker))
+            yield pools
 
 
-def dispatch(function, jobs, devices, workers):
+def dispatch(function, jobs, devices, workers, cpu_workers=0):
     if devices == ("cpu",) and (workers == 1 or len(jobs) == 1):
         configure_worker()
         return [function("cpu", *job) for job in jobs]
-    with worker_pools(devices, min(workers, len(jobs))) as pools:
+    slots = (*devices, *("cpu",) * cpu_workers)
+    with worker_pools(devices, min(workers, len(jobs)), min(cpu_workers, len(jobs))) as pools:
         futures = []
         for index, job in enumerate(jobs):
-            device = devices[index % len(devices)]
+            device = slots[index % len(slots)]
             futures.append(pools[device].submit(function, device, *job))
         return [future.result() for future in futures]

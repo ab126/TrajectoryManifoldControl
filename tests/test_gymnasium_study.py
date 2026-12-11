@@ -246,3 +246,36 @@ def test_tmc_debug_capture_preserves_controls_and_replays(method):
         observed = row["observed_prefix"]["states"]
         assert row["fixed_plan_replay"]["states"][:len(observed)] == observed
         assert len(row["interior_states"]) == (cfg["mesh"] - 1 if method == "tmc_intrinsic" else 0)
+
+
+def test_extension_budget_and_paired_grid():
+    from collections import Counter
+
+    from scripts.gymnasium_study import campaign_budget, coverage_design, seed_plan, selected_systems
+    from src.gym_systems import EXTENSION_TASKS
+
+    assert len(selected_systems("extension")) == 10
+    control = EXTENSION_TASKS["acrobot"].control
+    for profile, bins, per_cell in (("smoke", 2, 1), ("pilot", 5, 1), ("full", 10, 3)):
+        seeds = seed_plan(profile, "acrobot")
+        grid = coverage_design(control, seeds["evaluation"], bins)
+        count = Counter(tuple(case["cell"]) for case in grid["cases"].values())
+        assert len(count) == bins**2
+        assert set(count.values()) == {per_cell}
+        assert len(seeds["train"]) == campaign_budget("acrobot", profile).fits
+        assert not set(seeds["evaluation"]).intersection(seeds["validation"], *seeds["train"])
+    assert selected_systems("all") == ("mountaincar", "reacher")
+
+
+def test_acrobot_native_torque_actions():
+    import gymnasium as gym
+
+    from src.gym_systems import native_action, saved_action
+
+    with gym.make("Acrobot-v1") as env:
+        env.reset(seed=2)
+        for torque, index in ((-1., 0), (0., 1), (1., 2)):
+            action = native_action(env.action_space, [torque])
+            assert action == saved_action(env.action_space, [index]) == index
+            assert env.action_space.contains(action)
+            env.step(action)

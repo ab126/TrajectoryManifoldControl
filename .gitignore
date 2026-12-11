@@ -19,3 +19,6 @@ __pycache__/
 
 !/docs/visualization/
 !/docs/visualization/**
+
+# MuJoCo writes simulator warnings into its working directory.
+/MUJOCO_LOG.TXT

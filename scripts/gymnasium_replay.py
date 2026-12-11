@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 
 import numpy as np
+
+from src.gym_systems import saved_action
 from PIL import Image, ImageDraw, ImageFont
 
 from scripts.gymnasium_study import episode_path, fit_folder, read_json, save_json
@@ -87,7 +89,7 @@ def render_episode(design, episode, output):
         hit = episode["success_step"]
         frames = [decorate(env.render(), design, episode, 0)]
         for step, action in enumerate(episode["actions"], start=1):
-            native = np.asarray(action, dtype=env.action_space.dtype).reshape(env.action_space.shape)
+            native = saved_action(env.action_space, action)
             obs, reward, terminated, truncated, _ = env.step(native)
             np.testing.assert_allclose(task.encode(obs), expected[step], rtol=1e-7, atol=1e-8)
             np.testing.assert_allclose(reward, episode["rewards"][step - 1], rtol=1e-8, atol=1e-8)

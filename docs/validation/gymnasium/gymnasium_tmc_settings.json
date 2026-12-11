@@ -50,5 +50,415 @@
       "interior_scale": 0.3,
       "wave_starts": true
     }
+  },
+  "pendulum": {
+    "smoke": {
+      "horizon": 6,
+      "knots": 3,
+      "population": 12,
+      "iterations": 1,
+      "replan": 6,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "pilot": {
+      "horizon": 20,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "full": {
+      "horizon": 20,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    }
+  },
+  "acrobot": {
+    "smoke": {
+      "horizon": 6,
+      "knots": 3,
+      "population": 12,
+      "iterations": 1,
+      "replan": 6,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "pilot": {
+      "horizon": 15,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "full": {
+      "horizon": 15,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    }
+  },
+  "lander": {
+    "smoke": {
+      "horizon": 6,
+      "knots": 3,
+      "population": 12,
+      "iterations": 1,
+      "replan": 6,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "pilot": {
+      "horizon": 15,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "full": {
+      "horizon": 15,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    }
+  },
+  "doublependulum": {
+    "smoke": {
+      "horizon": 6,
+      "knots": 3,
+      "population": 12,
+      "iterations": 1,
+      "replan": 6,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "pilot": {
+      "horizon": 12,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "full": {
+      "horizon": 12,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    }
+  },
+  "pusher": {
+    "smoke": {
+      "horizon": 6,
+      "knots": 3,
+      "population": 12,
+      "iterations": 1,
+      "replan": 6,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "pilot": {
+      "horizon": 12,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "full": {
+      "horizon": 12,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    }
+  },
+  "swimmer": {
+    "smoke": {
+      "horizon": 6,
+      "knots": 3,
+      "population": 12,
+      "iterations": 1,
+      "replan": 6,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "pilot": {
+      "horizon": 14,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "full": {
+      "horizon": 14,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    }
+  },
+  "hopper": {
+    "smoke": {
+      "horizon": 6,
+      "knots": 3,
+      "population": 12,
+      "iterations": 1,
+      "replan": 6,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "pilot": {
+      "horizon": 14,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "full": {
+      "horizon": 14,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    }
+  },
+  "halfcheetah": {
+    "smoke": {
+      "horizon": 6,
+      "knots": 3,
+      "population": 12,
+      "iterations": 1,
+      "replan": 6,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "pilot": {
+      "horizon": 14,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "full": {
+      "horizon": 14,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    }
+  },
+  "ant": {
+    "smoke": {
+      "horizon": 6,
+      "knots": 3,
+      "population": 12,
+      "iterations": 1,
+      "replan": 6,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "pilot": {
+      "horizon": 12,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "full": {
+      "horizon": 12,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    }
+  },
+  "humanoidstandup": {
+    "smoke": {
+      "horizon": 6,
+      "knots": 3,
+      "population": 12,
+      "iterations": 1,
+      "replan": 6,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "pilot": {
+      "horizon": 12,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    },
+    "full": {
+      "horizon": 12,
+      "knots": 5,
+      "population": 48,
+      "iterations": 3,
+      "replan": 4,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": false,
+      "fixed_goal": true
+    }
   }
 }

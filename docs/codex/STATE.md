@@ -121,3 +121,28 @@ Proposed ten additional native systems, 10×10 full coverage, reproducible diagn
   pending. Extension implementation awaits the explicit go signal. The
   readiness report and checkpoint are bundled in a local documentation
   commit. Evidence under `saves/` is outside tracked content.
+
+## 2026-12-11 — Gymnasium extension smoke verified and pilot staged
+
+- User gave the conditional go signal. Verified matching NVIDIA 580.196.07
+  and three CUDA devices from the benchmark environment. Added Box2D 2.3.10
+  to the isolated CUDA venv for Lunar Lander.
+- Integrated ten native plants, 2×2 smoke, 5×5 pilot and 10×10 full coverage.
+  Added shared-reset evaluation batches, mixed CPU/GPU dispatch, integrity
+  checks, native probe alternatives, contact and actuator stats, and
+  effective plant/controller parameter appendices. Existing `--system all`
+  still selects Mountain Car and Reacher.
+- Verified 25 focused tests and 160/160 mixed-device smoke episodes with no
+  solver failures, 80 diagnostic hashes, 498 winner probes and 996
+  alternatives. Verified ten native GIF/MP4 replays and restored an
+  interrupted episode without rewriting completed results. Evidence under
+  `saves/gymnasium-extension-smoke-verified` and
+  `saves/gymnasium-extension-smoke-final`. Pilot and full preflight passed.
+- Eight plants are pilot-ready. Pusher and Humanoid Standup are integrated
+  but their comparators went 0/4 at smoke and missed on development seeds.
+  Keep them pending comparator work. HalfCheetah tolerance is provisional.
+- Next action: user inspects and launches the eight-plant pilot from
+  `docs/validation/gymnasium/EXTENSION_LAUNCH.md`. After pilot, review
+  convergence, timings, storage and allocation before freezing full.
+  Neither campaign has been launched. Changes are in the local handoff
+  commit. The prior explicit authorization requirement for pushing applies.

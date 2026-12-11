@@ -922,3 +922,25 @@ Proposed ten additional native systems, 10×10 full coverage, reproducible diagn
   `saves/gymnasium-cu126-cli-smoke-1796974715`, on source `e5c6f767`.
 - Updated the GPU handoff and extension gate. No implementation changes in
   this follow-up. Sizing, pilot and full launches remain pending.
+
+## 2026-12-11 — Ten-plant extension and eight-plant pilot handoff
+
+- Confirmed the CUDA repair via loaded driver, NVML and Torch CUDA init.
+  Installed `gymnasium[box2d]==1.4.0` in the isolated CUDA venv.
+- Added native reset adapters, Acrobot categorical action decoding,
+  plant comparators, denser coverage profiles, preflight and mixed
+  CPU/GPU evaluation batches. Added native alternate-plan probes, paired
+  reset-bootstrap intervals, effective simulator/model metadata and
+  episode-level diagnostic CSVs.
+- Development comparator sweeps used seeds in the 910000–912008 range.
+  Pusher and Humanoid Standup missed their task criteria. The pilot set
+  contains the eight remaining plants. Calibrated HalfCheetah to a 0.85
+  error tolerance for 12 samples and recorded the provisional setting.
+- Focused pytest suite passed 25 tests. Smoke completed in 50.67 s,
+  160/160 episodes, zero solver failures, 80 verified hashes, 498 winner
+  and 996 alternative probes. All three GPUs evaluated episodes. Native
+  render smoke produced ten GIF/MP4 pairs. Resume restored one episode
+  with identical states, actions and rewards and preserved other files.
+- Verified launch preflight budgets of 800 pilot episodes for the ready
+  group and 36,000 full episodes across all ten candidate plants. User
+  retains pilot and full launches. See `EXTENSION_LAUNCH.md` for commands.

@@ -7,6 +7,8 @@ independent models and 48 paired resets per system. See the
 for the frozen design, convergence criteria and extension points.
 See the [TMC debugging report](TMC_DEBUGGING-Dec07.md) for diagnostic logging and follow-up experiments.
 
+For the additional systems and denser campaign, see the [extension pilot handoff](EXTENSION_LAUNCH.md).
+
 ## System models
 
 - [Continuous Mountain Car](MOUNTAIN_CAR.md)

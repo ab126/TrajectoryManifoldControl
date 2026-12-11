@@ -8,7 +8,7 @@ import numpy as np
 import torch
 
 from src.gym_control_tasks import control_task_mesh_reference
-from src.gym_systems import native_action
+from src.gym_systems import control_bounds, is_discrete, native_action
 from src.manifold_control import CanonicalBehaviorDecoder
 
 
@@ -24,6 +24,11 @@ class TMCConfig:
     mesh: int = 3
     interior_scale: float = 1.
     wave_starts: bool = False
+    fixed_goal: bool = False
+    initial_std: float = .75
+    elite_fraction: float = .25
+    update_fraction: float = .85
+    minimum_std: float = .04
 
     def __post_init__(self):
         if not (1 <= self.knots <= self.horizon and 1 <= self.replan <= self.horizon
@@ -60,7 +65,8 @@ class BehaviorTMC:
         self.device = tensor.device if tensor is not None else torch.device("cpu")
         self.inference_batch_size = inference_batch_size
         self.goal = torch.as_tensor(target, dtype=torch.float32, device=self.device)
-        unit = 2 * (hold.reshape(box.shape) - box.low) / (box.high - box.low) - 1
+        low, high = control_bounds(box)
+        unit = 2 * (hold.reshape(-1) - low) / (high - low) - 1
         self.hold = torch.as_tensor(unit.reshape(-1), dtype=torch.float32, device=self.device).clamp(-1, 1)
         self.generator = torch.Generator(device=self.device).manual_seed(seed)
         self.knots = (torch.arange(config.horizon, device=self.device) * config.knots // config.horizon).long()
@@ -70,7 +76,9 @@ class BehaviorTMC:
                                     + list(weights) * config.horizon
                                     + [w * config.terminal_factor for w in weights], device=self.device)
         with torch.no_grad():
-            self.goal_behavior = self.behavior(self.goal, self.hold.expand(config.horizon, -1))
+            actions = self.hold.expand(config.horizon, -1)
+            self.goal_behavior = (torch.cat((actions.flatten(), self.goal.repeat(config.horizon + 1)))
+                                  if config.fixed_goal else self.behavior(self.goal, actions))
         self.plan = None
         self.last = None
         self.last_loss = None
@@ -87,6 +95,8 @@ class BehaviorTMC:
         nodes = cfg.mesh if self.objective == "intrinsic" else 1
         controls = candidates[:, :nodes * count].reshape(population, nodes, cfg.knots, self.decoder.u_dim)
         actions = controls[..., self.knots, :]
+        if is_discrete(self.box):
+            actions = actions.round()
         starts = state.expand(population, 1, -1)
         if nodes > 1:
             start, delta = control_task_mesh_reference(self.control, state, self.goal)
@@ -121,7 +131,7 @@ class BehaviorTMC:
         normalized = actions[0].cpu().numpy()
         return dict(
             selected_candidate=candidate.tolist(),
-            native_plan=[native_action(self.box, action).reshape(-1).tolist() for action in normalized],
+            native_plan=[np.asarray(native_action(self.box, action)).reshape(-1).tolist() for action in normalized],
             normalized_plan=normalized.tolist(), lower_margin=(normalized + 1).tolist(),
             upper_margin=(1 - normalized).tolist(), predicted_head=states[0].tolist(),
             interior_states=states[1:-1, 0].tolist(), interior_predictions=states[1:-1].tolist(),
@@ -143,7 +153,7 @@ class BehaviorTMC:
         fraction = (torch.arange(nodes, device=self.device) / nodes)[:, None, None]
         middle = (1 - fraction) * initial_knots + fraction * self.hold
         mean = torch.cat((middle.flatten(), torch.zeros((nodes - 1) * len(self.chart_scale), device=self.device)))
-        std = torch.full_like(mean, .75)
+        std = torch.full_like(mean, cfg.initial_std)
         trace = None
         if self.diagnostics is not None:
             started = time.perf_counter()
@@ -193,22 +203,34 @@ class BehaviorTMC:
             index = int(safe.argmin())
             if safe[index] < best_loss:
                 best_loss, best = float(safe[index]), candidates[index].clone()
-            elite_indices = safe.topk(min(cfg.population // 4, int(finite.sum())), largest=False).indices
+            elite_indices = safe.topk(min(max(1, int(cfg.population * cfg.elite_fraction)), int(finite.sum())), largest=False).indices
             elites = candidates[elite_indices]
             if trace is not None:
                 stats.update(best=float(safe[index]), incumbent=best_loss,
                              elite_costs=safe[elite_indices].tolist())
-            mean = .15 * mean + .85 * elites.mean(0)
-            std = .15 * std + .85 * elites.std(0, correction=0).clamp_min(.04)
+            carry = round(1 - cfg.update_fraction, 12)
+            mean = carry * mean + cfg.update_fraction * elites.mean(0)
+            std = carry * std + cfg.update_fraction * elites.std(0, correction=0).clamp_min(cfg.minimum_std)
         if trace is not None:
             trace["search_seconds"] = time.perf_counter() - started
             if best is not None:
                 trace.update(self.describe_candidate(state, best), selected_loss=best_loss)
+                if self.capture_candidates and cfg.fixed_goal:
+                    finite_indices = finite.nonzero().flatten()
+                    ranked = finite_indices[costs[finite_indices].argsort()]
+                    indexes = ranked[torch.tensor([len(ranked) // 2, len(ranked) - 1], device=self.device)] if len(ranked) else []
+                    trace["alternatives"] = []
+                    for index in dict.fromkeys(int(item) for item in indexes):
+                        description = self.describe_candidate(state, candidates[index])
+                        trace["alternatives"].append(dict(native_plan=description["native_plan"],
+                                                          predicted_head=description["predicted_head"],
+                                                          selected_loss=float(costs[index])))
             else:
                 trace["stop"] = "no_finite_plan"
         if best is None:
             raise FloatingPointError("Pure TMC produced no finite plan")
-        return best[:n].reshape(cfg.knots, -1)[self.knots], best_loss
+        plan = best[:n].reshape(cfg.knots, -1)[self.knots]
+        return (plan.round() if is_discrete(self.box) else plan), best_loss
 
     def __call__(self, k, state):
         cfg = self.config
@@ -238,4 +260,6 @@ def make_lqr(plant, control, target, hold, box):
         action = (hold - gain @ error(state)).reshape(box.shape)
         return np.clip(action, box.low, box.high).astype(box.dtype)
 
+    policy.parameters = {key: array.tolist() for key, array in
+                         zip(("A", "B", "Q", "R", "gain"), (a, b, q, r, gain))}
     return policy

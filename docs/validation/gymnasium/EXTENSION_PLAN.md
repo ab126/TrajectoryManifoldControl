@@ -1,8 +1,10 @@
 # Gymnasium extension and TMC debugging plan
 
-**Approved on 2026-12-11.** The GPU readiness check passed after reboot. Implementation awaits the user’s explicit go signal. The user will launch the pilot and full campaigns after reviewing the smoke results and CLI commands.
+**Approved on 2026-12-11.** The GPU readiness check passed after reboot. Implementation began on the user’s go signal after GPU verification. The user will launch the pilot and full campaigns after reviewing the smoke results and CLI commands.
 
 The approved scope selects ten **additional** physical systems from the pinned first-party Gymnasium 1.4.0 registry. Keep MountainCarContinuous-v0 and Reacher-v5 as regression controls. Default campaign budget below covers the ten additions. Rerunning both controls at full density would add 7,200 episodes. Registry membership verifies names only. Optional simulator dependencies, feasible bounds and baselines require smoke validation.
+
+See the [pilot handoff](EXTENSION_LAUNCH.md) for verified scope and launch commands.
 
 ## Proposed systems
 

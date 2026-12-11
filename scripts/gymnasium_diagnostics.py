@@ -1,9 +1,12 @@
 """Persist TMC search traces and compare selected plans with plant replay."""
+import csv
 import gzip
 import json
 from itertools import groupby
 
 import numpy as np
+
+from src.gym_systems import is_discrete, saved_action
 
 
 def save_trace(path, trace):
@@ -32,41 +35,45 @@ def goal_streak(samples):
 
 def check_replays(task, control, case, seed, states, actions, solves):
     """Fork by verified native replay, including TimeLimit state."""
-    for trace in solves:
-        step = trace["step"]
-        if "native_plan" not in trace:
-            continue
-        with task.make() as env:
-            obs = control.reset(env, seed, case["coordinates"])
-            np.testing.assert_allclose(task.encode(obs), states[0], rtol=1e-7, atol=1e-8)
+    with task.make() as env:
+        for trace in solves:
+            if "native_plan" not in trace:
+                continue
+            for plan in [trace, *trace.get("alternatives", [])]:
+                replay = replay_plan(env, task, control, case, seed, states, actions, trace["step"], plan)
+                plan["fixed_plan_replay"] = replay
 
-            def apply(action):
-                native = np.asarray(action, dtype=env.action_space.dtype).reshape(env.action_space.shape)
-                obs, reward, terminated, truncated, info = env.step(native)
-                return task.encode(obs), reward, terminated, truncated, info
 
-            for index in range(step):
-                state, _, terminated, truncated, _ = apply(actions[index])
-                np.testing.assert_allclose(state, states[index + 1], rtol=1e-7, atol=1e-8)
-                if terminated or truncated:
-                    raise ValueError("Replay prefix ended before its recorded replan")
+def replay_plan(env, task, control, case, seed, states, actions, step, plan):
+    obs = control.reset(env, seed, case["coordinates"])
+    np.testing.assert_allclose(task.encode(obs), states[0], rtol=1e-7, atol=1e-8)
 
-            predicted = np.asarray(trace["predicted_head"])
-            measured, rewards, goal_samples = [], [], []
-            terminated = truncated = False
-            for action in trace["native_plan"][:task.steps - step]:
-                state, reward, terminated, truncated, info = apply(action)
-                measured.append(state.tolist())
-                rewards.append(float(reward))
-                goal_samples.append(bool(task.goal(state, info, terminated)))
-                if terminated or truncated:
-                    break
-            trace["fixed_plan_replay"] = dict(
-                states=measured, rewards=rewards, goal_samples=goal_samples,
-                terminated=bool(terminated), truncated=bool(truncated),
-                reached_study_cap=step + len(measured) == task.steps,
-                endpoint_errors=endpoint_errors(task, predicted[1:], measured),
-            )
+    def apply(action):
+        obs, reward, terminated, truncated, info = env.step(saved_action(env.action_space, action))
+        return task.encode(obs), reward, terminated, truncated, info
+
+    for index in range(step):
+        state, _, terminated, truncated, _ = apply(actions[index])
+        np.testing.assert_allclose(state, states[index + 1], rtol=1e-7, atol=1e-8)
+        if terminated or truncated:
+            raise ValueError("Replay prefix ended before its recorded replan")
+
+    predicted = np.asarray(plan["predicted_head"])
+    measured, rewards, goal_samples = [], [], []
+    terminated = truncated = False
+    for action in plan["native_plan"][:task.steps - step]:
+        state, reward, terminated, truncated, info = apply(action)
+        measured.append(state.tolist())
+        rewards.append(float(reward))
+        goal_samples.append(bool(task.goal(state, info, terminated)))
+        if terminated or truncated:
+            break
+    return dict(
+        states=measured, rewards=rewards, goal_samples=goal_samples,
+        terminated=bool(terminated), truncated=bool(truncated),
+        reached_study_cap=step + len(measured) == task.steps,
+        endpoint_errors=endpoint_errors(task, predicted[1:], measured),
+    )
 
 
 def endpoint_errors(task, predicted, measured):
@@ -77,7 +84,7 @@ def endpoint_errors(task, predicted, measured):
         for metric in task.error_metrics}
 
 
-def annotate(task, traces, states, actions, goal_samples, replan, reference):
+def annotate(task, traces, states, actions, goal_samples, replan, reference, *, contacts=None, space=None):
     for trace in traces:
         if "predicted_head" not in trace:
             continue
@@ -89,6 +96,13 @@ def annotate(task, traces, states, actions, goal_samples, replan, reference):
             actions=actions[step:step+count], goal_samples=goal_samples[step:step+count],
             states=measured, endpoint_errors=endpoint_errors(task, head[1:], measured) if count else {},
         )
+        if contacts is not None:
+            trace["observed_prefix"]["contacts"] = contacts[step:step + count]
+        if count and space is not None:
+            used = np.asarray(actions[step:step + count])
+            low, high = (0, 2) if is_discrete(space) else (space.low, space.high)
+            trace["observed_prefix"]["actuator_bound_fraction"] = np.mean(
+                np.isclose(used, low, atol=1e-6, rtol=0) | np.isclose(used, high, atol=1e-6, rtol=0), axis=0).tolist()
         trace["predicted_tracking"] = [task.tracking(x, reference) for x in head]
         if task.predicted_goal is not None:
             trace["predicted_goal_samples"] = [bool(task.predicted_goal(x, reference)) for x in head[1:]]
@@ -98,6 +112,7 @@ def summarize_traces(path, rows, design):
     from scripts.gymnasium_study import digest, episode_path, fit_folder, read_json
 
     groups = {}
+    by_episode = []
     for row in rows:
         if not row["method"].startswith("tmc_"):
             continue
@@ -128,9 +143,37 @@ def summarize_traces(path, rows, design):
         errors = [s["observed_prefix"]["endpoint_errors"][primary][0]
                   for s in solved if s["observed_prefix"]["states"]]
         label = design["methods"][row["method"]]
+        stops = sum(s["stop"] != "iteration_budget" for s in traces)
+        probe_summary = [
+            (p.get("predicted_goal_samples", []), p["fixed_plan_replay"]["goal_samples"],
+             p["fixed_plan_replay"]["endpoint_errors"][primary][-1]) for p in probes
+        ]
+        streak = goal_streak(ep["goal_samples"])
         groups.setdefault((label, bool(row["success"])), []).append((
-            reached, goal_streak(ep["goal_samples"]), row["bound_fraction"], traces, improvements, probes, errors,
+            reached, streak, row["bound_fraction"], len(traces), stops, improvements, probe_summary, errors,
         ))
+        if row.get("x_cell") is not None and design.get("schema", 0) >= 3:
+            comparisons = [(alternative["fixed_plan_replay"], s["fixed_plan_replay"])
+                           for s in probes for alternative in s.get("alternatives", [])]
+            by_episode.append(dict(
+                fit=row["fit"], seed=row["seed"], method=row["method"], success=row["success"],
+                x_cell=row["x_cell"], y_cell=row["y_cell"], longest_goal_streak=streak,
+                searches=len(traces), stops=stops,
+                median_search_seconds=np.median([s["search_seconds"] for s in traces]) if traces else None,
+                invalid_candidates=sum(design["planner"][row["method"]]["population"] - it["finite"]
+                                       for s in traces for it in s["iterations"]),
+                mean_bound_fraction=row["bound_fraction"],
+                median_next_step_error=np.median(errors) if errors else None,
+                native_alternatives=len(comparisons),
+                alternatives_with_longer_goal_streak=sum(
+                    goal_streak(alternative["goal_samples"]) > goal_streak(winner["goal_samples"])
+                    for alternative, winner in comparisons),
+            ))
+    if by_episode:
+        with (path / "diagnostic-episodes.csv").open("w", newline="") as output:
+            writer = csv.DictWriter(output, fieldnames=by_episode[0])
+            writer.writeheader()
+            writer.writerows(by_episode)
 
     lines = [
         "# TMC failure diagnostics", "",
@@ -142,15 +185,14 @@ def summarize_traces(path, rows, design):
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for (label, success), entries in groups.items():
-        reached, streaks, bounds, traces, improvements, probes, errors = zip(*entries)
-        searches = [solve for episode in traces for solve in episode]
-        stopped = sum(solve["stop"] != "iteration_budget" for solve in searches)
+        reached, streaks, bounds, searches, stops, improvements, probes, errors = zip(*entries)
+        stopped = sum(stops)
         trials = [value for episode in improvements for value in episode]
         prediction = [value for episode in errors for value in episode]
         error = f"{np.median(prediction):.4g}" if prediction else "—"
         improved = f"{sum(trials)}/{len(trials)}" if trials else "—"
         lines.append(f"| {label} | {'Success' if success else 'Failure'} | {len(entries)} | {sum(reached)} "
-                     f"| {np.median(streaks):g} | {np.mean(bounds):.1%} | {len(searches)} | {stopped} "
+                     f"| {np.median(streaks):g} | {np.mean(bounds):.1%} | {sum(searches)} | {stopped} "
                      f"| {improved} | {error} | {sum(map(len, probes))} |")
     lines += ["", "## Forecast checks on fixed-plan probes", "",
               "Predictions are scored over the available replay samples. A missed confirmation marks "
@@ -158,20 +200,19 @@ def summarize_traces(path, rows, design):
               "| Controller | Outcome | Simulated plans | Predicted confirmations | Missed confirmations "
               "| Median endpoint error |", "|---|---|---:|---:|---:|---:|"]
     for (label, success), entries in groups.items():
-        probes = [probe for entry in entries for probe in entry[5]]
+        probes = [probe for entry in entries for probe in entry[6]]
         if not probes:
             continue
         dwell = design["task"]["dwell"]
-        primary = design["task"]["error_metrics"][0]
         n_predicted, missed, errors = 0, 0, []
-        for probe in probes:
-            replay = probe["fixed_plan_replay"]
-            actual = replay["goal_samples"]
-            predicted = probe.get("predicted_goal_samples", [])[:len(actual)]
+        for predicted, actual, endpoint_error in probes:
+            predicted = predicted[:len(actual)]
             would_confirm = goal_streak(predicted) >= dwell
             n_predicted += would_confirm
             missed += would_confirm and goal_streak(actual) < dwell
-            errors.append(replay["endpoint_errors"][primary][-1])
+            errors.append(endpoint_error)
         lines.append(f"| {label} | {'Success' if success else 'Failure'} | {len(probes)} "
                      f"| {n_predicted} | {missed} | {np.median(errors):.4g} |")
+    if by_episode:
+        lines += ["", "[Per-episode diagnostic statistics by coverage cell](diagnostic-episodes.csv)"]
     (path / "DIAGNOSTICS.md").write_text("\n".join(lines) + "\n")

@@ -1,5 +1,6 @@
 """Build Gymnasium study reports and figures from saved manifests and traces."""
 import csv
+import json
 
 import matplotlib
 matplotlib.use("Agg")
@@ -43,7 +44,8 @@ def read_results(path, design):
                     fit=index, seed=seed, method=method, success=int(hit is not None),
                     confirmation_step=hit, capped_steps=cap if hit is None else hit,
                     elapsed_steps=len(actions), episode_return=sum(ep["rewards"]),
-                    effort=float(np.square(actions).sum()), final_tracking=trace[-1],
+                    effort=float(np.square(actions - design["task"].get("native_zero_offset", 0)).sum()),
+                    final_tracking=trace[-1],
                     closest_tracking=float(np.min(np.abs(trace[1:] if has_actions else trace))),
                     peak_action=float(np.max(np.abs(actions))) if has_actions else 0.,
                     bound_fraction=float(np.mean(
@@ -52,6 +54,8 @@ def read_results(path, design):
                     terminated=int(ep["terminated"]), truncated=int(ep["truncated"]),
                     study_cap_reached=int(ep["study_cap_reached"]), seconds=ep["elapsed_seconds"],
                 ))
+                if design.get("schema", 0) >= 3:
+                    rows[-1].update(ending_reason=ep["ending_reason"], goal_steps=sum(ep["goal_samples"]))
                 if case is not None:
                     rows[-1].update(x_cell=case["cell"][0], y_cell=case["cell"][1],
                                     initial_x=case["coordinates"][0], initial_y=case["coordinates"][1],
@@ -202,6 +206,14 @@ def report(path, *, render=False):
         paired = [right["capped_steps"] - left["capped_steps"]
                   for left, right in zip(groups["zero"], group, strict=True)]
         lines.append(f"- {design['methods'][method]} {np.mean(paired):+.2f} steps")
+        if "plant" in design:
+            per_case = np.asarray(paired).reshape(budget["fits"], len(seeds["evaluation"]))
+            per_seed = per_case.mean(axis=0)
+            rng = np.random.default_rng(740909)
+            draws = rng.integers(len(per_seed), size=(2000, len(per_seed)))
+            lower, upper = np.quantile(per_seed[draws].mean(axis=1), [.025, .975])
+            lines.append(f"  Reset-bootstrap 95% interval [{lower:+.2f}, {upper:+.2f}] steps, "
+                         "conditional on the saved fits.")
     lines += [
         "", "Effort sums squared native action components over recorded steps. Episode wall time covers "
         "controller setup and stepping after reset.", "",
@@ -265,4 +277,17 @@ def report(path, *, render=False):
             if missing:
                 lines.append(f"- {label} · no replayable " + " or ".join(missing) + " case")
         lines.append("")
+    if "plant" in design:
+        appendix = {key: design[key] for key in ("plant", "task", "budget", "training", "planner",
+                                                "versions", "device", "source_hashes", "controller_rules")}
+        appendix["seed_splits"] = seeds
+        appendix["checkpoints"] = training
+        appendix["runtime"] = {key: design[key] for key in ("torch_threads", "python", "fit_devices",
+                              "gpu_identities", "inference_batch_size") if key in design}
+        from scripts.gymnasium_study import save_json
+        save_json(path / "PARAMETERS.json", appendix)
+        lines += ["", "## Effective parameters and plant specification", "",
+                  "The appendix and [PARAMETERS.json](PARAMETERS.json) record the resolved configuration. Coverage coordinates and diagnostic "
+                  "probe seeds are saved in the manifest.", "", "```json",
+                  json.dumps(appendix, indent=2), "```"]
     (path / "REPORT.md").write_text("\n".join(lines))
