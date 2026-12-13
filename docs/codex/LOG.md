@@ -1075,3 +1075,10 @@ Proposed ten additional native systems, 10×10 full coverage, reproducible diagn
   and preserved its partial SQLite study and report.
 - The documentation includes launch, status, exact resume and report
   commands. No 12-system policy search was launched.
+
+## 2026-12-13 — Comparator reference lookup
+
+Verified the full extension report’s plant-specific comparator labels against
+`src/gym_extension.py` and `src/gym_contact_comparators.py`. Each plant’s
+`PARAMETERS.json` records the effective comparator definition. No simulations
+or tests were needed. No follow-up work is pending.

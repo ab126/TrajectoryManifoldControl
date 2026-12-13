@@ -104,3 +104,10 @@
 - Generated report and its reproduction script are in the ignored
   analysis directory. No tracked experiment code changes or outstanding
   report verification.
+
+## 2026-12-13 — Comparator reference lookup
+
+Verified the full extension report’s plant-specific comparator labels against
+`src/gym_extension.py` and `src/gym_contact_comparators.py`. Each plant’s
+`PARAMETERS.json` records the effective comparator definition. No simulations
+or tests were needed. No follow-up work is pending.
