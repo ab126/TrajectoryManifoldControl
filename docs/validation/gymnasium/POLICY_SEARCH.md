@@ -263,3 +263,6 @@ history, paired test differences and effective recommended configs.
 The failure diagnostics reproduce one-step and replan-prefix model errors
 under the applied controls. They also show time caps, goal dwell, late
 progress, actuator saturation, numerical failures and fallback use.
+
+See the [failure isolation study](FAILURE_ISOLATION.md) for the paired oracle,
+optimizer, objective and horizon comparisons on Pendulum and Acrobot.

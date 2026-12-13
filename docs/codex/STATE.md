@@ -1,13 +1,32 @@
 # Current checkpoint — 2026-12-13
 
-## Gymnasium full v3 ready for user launch
+## Pendulum and Acrobot failure isolation
 
-- See docs/validation/gymnasium/FULL_V3.md for per-plant v2 evidence, theory parameters, paired checks and links to all 20 frozen settings files. The full v3 command in EXTENSION_LAUNCH.md uses three GPUs and 17 additional CPU workers. No full v3 episodes launched. User will launch and resume with the same command.
-- V2 informed tuning, so v3 uses fresh evaluation seeds 840000–840299. Compare by coverage cell. Four plants still had zero successes with both losses on eight check resets. Full performance remains unknown.
-- 35 targeted tests passed. Preflight passed. A bounded run verified 40 episodes without solver failures, 20 readable diagnostic traces and ten reports. No launch blockers observed.
-- Local v2 report and development evidence under saves/ are ignored. Unrelated untracked gymnasium_isolation scripts left untouched. Next check full v3 status and analyze measured trajectories after launch.
-
-## Earlier checkpoint — 2026-12-11
+- Completed the detached six-worker study on Stormtrooper under its
+  12-hour deadline in 71 seconds. There were 192 factorial screening
+  episodes, 72 fresh follow-up episodes and eight one-factor contrasts.
+  All 14,916 solves evaluated 144 candidates without numerical invalids
+  or fallback. Neither the controller formulation nor the frozen weights
+  changed. No 12-system study was launched in this task.
+- Pendulum intrinsic at baseline horizon improved from 2/6 to 6/6
+  with oracle dynamics under multistart, and from 2/6 to 6/6 with
+  multistart under oracle dynamics. The selected QR-to-intrinsic
+  contrast fell 6/6 to 1/6, and the selected 1×-to-4× contrast fell
+  6/6 to 0/6. Every Acrobot episode missed the native goal.
+- Verified 11,520 native one-step checks within 9.44e-7 maximum
+  observation error and linear QR recovery within 1.33e-7.
+  Acrobot observation rounding can amplify on long horizons.
+  Intrinsic mesh refinement and gradient probes identified substantial
+  discretization sensitivity, poor progress alignment and zero
+  Acrobot input gradients under categorical rounding.
+- Verified 46 focused pytest cases, fresh disjoint seeds, paired resets,
+  the follow-up lock, the fixed per-solve budget, byte-identical reports
+  and no episode rewrites on resume. See [methodology and commands](../validation/gymnasium/FAILURE_ISOLATION.md).
+  Evidence is under `saves/gymnasium-failure-isolation-v1`.
+- The study code and handoff are committed together and evidence lives
+  under ignored `saves/`. The next controlled development check is a
+  feasible native Acrobot swing-up plan scored by both costs, to separate
+  cost ranking from search and knot-basis effects.
 
 ## Adaptive Pendulum and Acrobot tuning
 

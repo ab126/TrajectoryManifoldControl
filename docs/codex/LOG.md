@@ -1088,3 +1088,37 @@ or tests were needed. No follow-up work is pending.
 Added --tmc-version and per-plant gymnasium_tmc_settings.json for v2 and v3 under docs/validation/gymnasium/full-v*/. Checked v2 against saved manifests and regenerated the local v2 report. FULL_V3.md maps v2 results to H, input blocks, R, Q_f and solver settings. Increased H for 15/20 configurations. On eight separate paired resets with fit 1, QR successes rose from 0 to 7 for Acrobot and 2 to 7 for Swimmer. These are development results only.
 
 35 tests passed across test_gymnasium_study.py, test_gymnasium_policy_search.py and test_canonical_behavior_control.py. The EXTENSION_LAUNCH.md v3 command with --preflight passed. /tmp/v3check.py used one fit and seed 936700 per plant with full training budgets under saves/gymnasium-extension-v3-development-check. Verified 40 episodes without solver failures, 20 readable TMC traces, matching settings and ten reports. Full launch reserved for user.
+
+## 2026-12-13 — Controlled Pendulum and Acrobot failure isolation
+
+- Added a separate isolation runner, exact vectorized physics, optimizer
+  wrappers, metric probes and two reproducible reports. Existing TMC
+  objective, gains, waypoints, cost weights and checkpoint bytes stayed
+  fixed. The detached Stormtrooper service used six CPU workers under
+  a persistent 12-hour budget and completed in 71 s (5m56s CPU).
+- Completed 192 factorial screening episodes on seeds 2160000–2160001
+  and 72 locked follow-up episodes on 2161000–2161005. Verified paired
+  resets, 48 paired follow-up differences and exactly 144 candidate
+  evaluations for every one of 14,916 solves, with no invalid costs
+  or fallbacks. No 12-system benchmark launched.
+- Verified 11,520 native one-step transitions (max observation error
+  2.38e-7 Pendulum and 9.43e-7 Acrobot) and the real QR/intrinsic
+  evaluator recovery in a linear system (absolute error 1.33e-7).
+  At 80 steps from float32 observations the independently sampled
+  high-speed Acrobot cases show substantial precision amplification.
+- For the selected Pendulum contexts, oracle and multistart each
+  raised intrinsic successes from 2/6 to 6/6. QR beat intrinsic 6/6
+  to 1/6 in the chosen learned multistart half-horizon edge. The
+  chosen fourfold-horizon oracle intrinsic edge fell from 6/6 to 0/6.
+  Neither dynamics model nor any optimizer, objective or horizon
+  achieved Acrobot success. The post-first-round Acrobot oracle QR
+  median improvement was zero. Intrinsic re-decoding at fourfold mesh
+  subdivision raised median energy about 1.8–11.5× by context, and the
+  rounded Acrobot input block had zero gradient. Rank alignment with
+  short-range plant progress was weak outside Pendulum QR.
+- Verified 46 targeted and compatibility tests. Resume wrote no episode
+  or lock files and report-only regenerated deterministic outputs.
+  See `saves/gymnasium-failure-isolation-v1/{REPORT,FINDINGS}.md`
+  and [FAILURE_ISOLATION.md](../validation/gymnasium/FAILURE_ISOLATION.md).
+  Recommended next Acrobot experiment scores known feasible native
+  swing-up actions before changing cost or extending the optimizer grid.
