@@ -301,3 +301,20 @@ def test_standup_goal_requires_height_and_native_upright_orientation():
     assert standup_goal([1.18, -upright, 0., -upright, 0.], {}, False)
     assert not standup_goal([1.18, 1., 0., 0., 0.], {}, False)
     assert not standup_goal([.80, upright, 0., upright, 0.], {}, False)
+
+
+def test_full_versioned_settings_and_seed_splits():
+    from scripts.gymnasium_study import tmc_settings
+
+    for name in selected_systems("extension"):
+        assert tmc_settings(name, "full", "v2") == tmc_settings(name, "full")
+        planner = tmc_settings(name, "full", "v3")
+        assert set(planner) == {"tmc_quadratic", "tmc_intrinsic"}
+        previous = seed_plan("full", name)
+        current = seed_plan("full", name, "v3")
+        assert len(current["evaluation"]) == 300
+        assert set(previous["evaluation"]).isdisjoint(current["evaluation"])
+        assert current["train"] == previous["train"]
+        assert current["validation"] == previous["validation"]
+    with pytest.raises(ValueError, match="full extension"):
+        tmc_settings("pendulum", "pilot", "v3")

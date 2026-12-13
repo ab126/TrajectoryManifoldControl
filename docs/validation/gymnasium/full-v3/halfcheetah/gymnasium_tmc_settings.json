@@ -1,0 +1,60 @@
+{
+  "system": "halfcheetah",
+  "profile": "full",
+  "version": "v3",
+  "weights": [
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "planner": {
+    "tmc_quadratic": {
+      "horizon": 20,
+      "knots": 10,
+      "population": 96,
+      "iterations": 4,
+      "replan": 2,
+      "action_weight": 0.01,
+      "terminal_factor": 3,
+      "mesh": 3,
+      "interior_scale": 1,
+      "wave_starts": true,
+      "fixed_goal": true,
+      "initial_std": 0.48,
+      "elite_fraction": 0.25,
+      "update_fraction": 0.85,
+      "minimum_std": 0.04
+    },
+    "tmc_intrinsic": {
+      "horizon": 24,
+      "knots": 12,
+      "population": 96,
+      "iterations": 4,
+      "replan": 3,
+      "action_weight": 0.01,
+      "terminal_factor": 4,
+      "mesh": 2,
+      "interior_scale": 0.35,
+      "wave_starts": true,
+      "fixed_goal": true,
+      "initial_std": 0.75,
+      "elite_fraction": 0.25,
+      "update_fraction": 0.85,
+      "minimum_std": 0.04
+    }
+  }
+}

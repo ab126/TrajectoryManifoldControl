@@ -1082,3 +1082,9 @@ Verified the full extension report’s plant-specific comparator labels against
 `src/gym_extension.py` and `src/gym_contact_comparators.py`. Each plant’s
 `PARAMETERS.json` records the effective comparator definition. No simulations
 or tests were needed. No follow-up work is pending.
+
+## 2026-12-13 — Full v3 prepared on main after ceeb53b8
+
+Added --tmc-version and per-plant gymnasium_tmc_settings.json for v2 and v3 under docs/validation/gymnasium/full-v*/. Checked v2 against saved manifests and regenerated the local v2 report. FULL_V3.md maps v2 results to H, input blocks, R, Q_f and solver settings. Increased H for 15/20 configurations. On eight separate paired resets with fit 1, QR successes rose from 0 to 7 for Acrobot and 2 to 7 for Swimmer. These are development results only.
+
+35 tests passed across test_gymnasium_study.py, test_gymnasium_policy_search.py and test_canonical_behavior_control.py. The EXTENSION_LAUNCH.md v3 command with --preflight passed. /tmp/v3check.py used one fit and seed 936700 per plant with full training budgets under saves/gymnasium-extension-v3-development-check. Verified 40 episodes without solver failures, 20 readable TMC traces, matching settings and ten reports. Full launch reserved for user.

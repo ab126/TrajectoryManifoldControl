@@ -1,4 +1,4 @@
-# Gymnasium extension pilot handoff
+# Gymnasium extension launches
 
 See the [rollout policy search guide](POLICY_SEARCH.md) for tuning frozen TMC controllers on paired simulator episodes.
 
@@ -80,7 +80,45 @@ The original ten-plant smoke artifacts are under `saves/gymnasium-extension-smok
 
 The repair smoke completed 48/48 episodes across Pusher, Humanoid Standup and Double Pendulum with zero solver failures. Its reports are under `saves/gymnasium-contact-smoke-v1/smoke`. A bounded pilot-budget check fitted and validated all ten plants and ran one four-arm paired group per plant. The corrected Double Pendulum collector supplied 133 pilot and 373 full held-out 12-step windows. The original pilot and full campaigns were separate from these checks.
 
-## Full launch
+## Full v3 launch
+
+See [the per-plant v2 and v3 settings, theory notation and development results](FULL_V3.md).
+The full campaign runs all ten extension plants with fresh evaluation seeds.
+The version flag selects the configuration files. The output folder identifies the checkpoints.
+Run these commands from the repository root.
+
+```bash
+PY=saves/gymnasium-cu126/bin/python
+OUT=saves/gymnasium-extension-full-v3-all
+RUN=(--system extension --profile full --tmc-version v3 --output "$OUT")
+DEVICE=(--device all --cpu-workers 17)
+PROBES=(--probe-seed 840000 --probe-seed 840055 --probe-seed 840099)
+
+# Check the three GPUs, reset coordinates, probe seeds and per-plant settings.
+"$PY" -m scripts.gymnasium_study "${RUN[@]}" "${DEVICE[@]}" "${PROBES[@]}" --preflight
+
+# Launch or resume. Use the same revision and options on restart.
+"$PY" -m scripts.gymnasium_study "${RUN[@]}" "${DEVICE[@]}" "${PROBES[@]}"
+
+# Monitor in another terminal from the repository root.
+saves/gymnasium-cu126/bin/python -m scripts.gymnasium_study --system extension --profile full --tmc-version v3 --output saves/gymnasium-extension-full-v3-all --status
+
+# Regenerate reports after completion. Add --render for native media.
+"$PY" -m scripts.gymnasium_study "${RUN[@]}" --report-only
+```
+
+The runner copies the resolved `gymnasium_tmc_settings.json` to
+`$OUT/full/<plant>/` when creating each manifest. The file contains Q's
+diagonal and every QR and intrinsic TMC parameter. The full plant
+specification and fitting details are in `manifest.json` and the generated
+`PARAMETERS.json`.
+
+## Archived full v2 launch
+
+The v2 campaign completed at revision `73af81f9`. The following commands
+document that revision. Its output already contains all 36,000 episodes.
+Each plant now has a separate `gymnasium_tmc_settings.json` extracted from
+the saved manifest.
 
 The preflight verified 36,000 episodes across all ten extension plants. Each plant uses a 10×10 grid, three shared resets per cell, three fits and four controller arms. The command selects all three GPUs plus 17 CPU workers. Full wall time and disk usage depend on pilot throughput and diagnostic sizes.
 

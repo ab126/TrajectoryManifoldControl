@@ -62,12 +62,14 @@ def campaign_budget(name, profile):
     return budget
 
 
-def seed_plan(profile, name=None):
+def seed_plan(profile, name=None, tmc_version=None):
     budget = campaign_budget(name, profile)
     train_start, validation_start, evaluation_start = {
         "pilot": (0, 100000, 200000), "smoke": (700000, 720000, 730000),
         "full": (800000, 820000, 830000),
     }[profile]
+    if tmc_version == "v3":
+        evaluation_start = 840000
     return {
         "train": [list(range(train_start + i * 1000, train_start + i * 1000 + budget.train_episodes))
                   for i in range(budget.fits)],
@@ -537,8 +539,29 @@ def run_fit(device, path, name, profile, design, index, origin, probe_seeds, eva
                             raise ValueError(f"Diagnostic trace checksum mismatch: {target}")
 
 
-def tmc_settings(name, profile):
+def full_settings_snapshot(name, version, planner):
+    return dict(system=name, profile="full", version=version,
+                weights=list(TASKS[name].weights), planner=planner)
+
+
+def tmc_settings(name, profile, version=None):
     from src.gym_tmc import TMCConfig
+
+    if version:
+        if profile != "full" or name not in EXTENSION_TASKS or version not in ("v2", "v3"):
+            raise ValueError("Versioned TMC settings require a full extension plant")
+        path = TMC_SETTINGS.parent / f"full-{version}" / name / TMC_SETTINGS.name
+        snapshot = read_json(path)
+        planner = {}
+        for method in ("tmc_quadratic", "tmc_intrinsic"):
+            try:
+                config = TMCConfig(**snapshot["planner"][method])
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(f"Invalid {method} in {path}: {error}") from error
+            planner[method] = asdict(config)
+        if snapshot != full_settings_snapshot(name, version, planner):
+            raise ValueError(f"Incomplete or mismatched settings in {path}")
+        return planner
 
     settings = read_json(TMC_SETTINGS)[name]
     if name in EXTENSION_TASKS:
@@ -548,7 +571,7 @@ def tmc_settings(name, profile):
 
 
 def run_campaign(systems, profile, probe_seeds=(), *, devices=("cpu",), workers=1,
-                 fit_batch_size=BATCH_SIZE, inference_batch_size=None, cpu_workers=0):
+                 fit_batch_size=BATCH_SIZE, inference_batch_size=None, cpu_workers=0, tmc_version=None):
     from scripts.gymnasium_resources import available_cpus, dispatch, gpu_identity
     from scripts.gymnasium_report import report
 
@@ -562,14 +585,16 @@ def run_campaign(systems, profile, probe_seeds=(), *, devices=("cpu",), workers=
         for name, path in systems:
             path.mkdir(parents=True, exist_ok=True)
             stack.enter_context(writer(path))
-            task, budget, seeds = TASKS[name], campaign_budget(name, profile), seed_plan(profile, name)
+            task, budget, seeds = TASKS[name], campaign_budget(name, profile), seed_plan(profile, name, tmc_version)
             control = task.control if profile != "pilot" or name in EXTENSION_TASKS else None
-            settings = tmc_settings(name, profile) if control is not None else None
+            settings = tmc_settings(name, profile, tmc_version) if control is not None else None
             if probe_seeds and (control is None or not set(probe_seeds) <= set(seeds["evaluation"])):
                 raise ValueError("Probe seeds must be evaluation seeds of the selected TMC profile")
             with task.make() as env:
                 design = manifest_for(name, profile, env, task, budget, seeds, control, settings,
                                       devices, fit_batch_size, inference_batch_size)
+            if tmc_version:
+                design["tmc_version"] = tmc_version
             if identities:
                 design["gpu_identities"] = identities
             if name in EXTENSION_TASKS:
@@ -586,6 +611,14 @@ def run_campaign(systems, profile, probe_seeds=(), *, devices=("cpu",), workers=
                     raise ValueError(f"Run configuration changed. Choose a fresh output directory: {path}")
             else:
                 save_json(manifest_path, dict(design=design, created_by=origin))
+            if tmc_version:
+                snapshot = full_settings_snapshot(name, tmc_version, settings)
+                settings_path = path / TMC_SETTINGS.name
+                if settings_path.exists():
+                    if read_json(settings_path) != snapshot:
+                        raise ValueError(f"TMC settings mismatch: {settings_path}")
+                else:
+                    save_json(settings_path, snapshot)
             paths.append(path)
             for index in range(budget.fits):
                 job = (path, name, profile, design, index, origin, probe_seeds)
@@ -625,7 +658,7 @@ def status(path, name, profile):
           f"episodes {episodes}/{total}, pairs {pairs}/{fits * len(evaluation)}, pending {total - episodes}")
 
 
-def preflight(names, profile, availability, probe_seeds, cpu_workers):
+def preflight(names, profile, availability, probe_seeds, cpu_workers, tmc_version=None):
     """Validate native resets and report the evaluation design without running fits."""
     import numpy as np
 
@@ -635,7 +668,11 @@ def preflight(names, profile, availability, probe_seeds, cpu_workers):
         raise ValueError("Additional CPU workers require CUDA and must fit the available CPU allocation")
     for name in names:
         task = TASKS[name]
-        seeds = seed_plan(profile, name)
+        seeds = seed_plan(profile, name, tmc_version)
+        if tmc_version:
+            planner = tmc_settings(name, profile, tmc_version)
+            print(f"{name} {tmc_version} horizons " + ", ".join(
+                f"{method}={cfg['horizon']}" for method, cfg in planner.items()))
         if not set(probe_seeds) <= set(seeds["evaluation"]):
             raise ValueError(f"{name}: probe seed outside this profile")
         control = task.control
@@ -663,6 +700,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--system", choices=[*TASKS, "all", "extension"], default="all")
     parser.add_argument("--profile", choices=PROFILES, default="pilot")
+    parser.add_argument("--tmc-version", choices=("v2", "v3"), help="load frozen per-plant full settings")
     parser.add_argument("--output", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--report-only", action="store_true")
@@ -685,6 +723,9 @@ def main():
     if args.render and not args.report_only:
         parser.error("--render requires --report-only")
     names = tuple(dict.fromkeys(args.systems)) if args.systems else selected_systems(args.system)
+    if args.tmc_version and (args.profile != "full" or args.tune or args.policy_search
+                             or any(name not in EXTENSION_TASKS for name in names)):
+        parser.error("--tmc-version requires --profile full and extension plants")
     if args.policy_search:
         try:
             policy_search_main(args, names)
@@ -697,7 +738,7 @@ def main():
         parser.error("--tune supports the archived Mountain Car and Reacher design")
     if args.preflight:
         try:
-            preflight(names, args.profile, execution(args.device, args.workers), args.probe_seed, args.cpu_workers)
+            preflight(names, args.profile, execution(args.device, args.workers), args.probe_seed, args.cpu_workers, args.tmc_version)
         except (OSError, ValueError, ImportError, RuntimeError) as exc:
             parser.exit(1, f"{exc}\n")
         return
@@ -707,7 +748,7 @@ def main():
             run_campaign([(key, args.output / args.profile / key) for key in names],
                          args.profile, args.probe_seed, devices=devices, workers=workers,
                          fit_batch_size=args.fit_batch_size, inference_batch_size=args.inference_batch_size,
-                         cpu_workers=args.cpu_workers)
+                         cpu_workers=args.cpu_workers, tmc_version=args.tmc_version)
         except (OSError, ValueError, ImportError, RuntimeError) as exc:
             parser.exit(1, f"{exc}\n")
         return

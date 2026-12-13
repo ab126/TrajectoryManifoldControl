@@ -1,4 +1,13 @@
-# Current checkpoint — 2026-12-11
+# Current checkpoint — 2026-12-13
+
+## Gymnasium full v3 ready for user launch
+
+- See docs/validation/gymnasium/FULL_V3.md for per-plant v2 evidence, theory parameters, paired checks and links to all 20 frozen settings files. The full v3 command in EXTENSION_LAUNCH.md uses three GPUs and 17 additional CPU workers. No full v3 episodes launched. User will launch and resume with the same command.
+- V2 informed tuning, so v3 uses fresh evaluation seeds 840000–840299. Compare by coverage cell. Four plants still had zero successes with both losses on eight check resets. Full performance remains unknown.
+- 35 targeted tests passed. Preflight passed. A bounded run verified 40 episodes without solver failures, 20 readable diagnostic traces and ten reports. No launch blockers observed.
+- Local v2 report and development evidence under saves/ are ignored. Unrelated untracked gymnasium_isolation scripts left untouched. Next check full v3 status and analyze measured trajectories after launch.
+
+## Earlier checkpoint — 2026-12-11
 
 ## Adaptive Pendulum and Acrobot tuning
 
