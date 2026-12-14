@@ -179,3 +179,11 @@ Verified the full extension report’s plant-specific comparator labels against
 `src/gym_extension.py` and `src/gym_contact_comparators.py`. Each plant’s
 `PARAMETERS.json` records the effective comparator definition. No simulations
 or tests were needed. No follow-up work is pending.
+
+## 2026-12-14 — TMC roadmap review copy
+
+Exported the previous planning response as `docs/validation/gymnasium/TMC_ROADMAP.docx`
+and `TMC_ROADMAP.pdf` for review. Source links refer to Stormtrooper paths.
+Verified nine Word sections, 14 tables, 45 equations and one diagram with
+python-docx. Rendered all 14 PDF pages with PyMuPDF. No code changes,
+tests or experiments. Implementation awaits roadmap approval.

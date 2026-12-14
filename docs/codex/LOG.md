@@ -1164,3 +1164,11 @@ Read the settings from all 18,000 v3 gzip diagnostics and compared them with the
 ## 2026-12-14 — Illustrated full v2 and v3 report
 
 Added `scripts/gymnasium_full_comparison.py` and `docs/validation/gymnasium/FULL_V3_RESULTS.md`. Generated the 21-page PDF, Markdown report, 21 PNGs, coverage comparison CSV, summary CSV and parameter appendices in `saves/gymnasium-full-v2-v3-comparison`. The generator checks version labels, trial identities, cell boundaries and training/validation seeds. Verified all 20 inputs, rejection of swapped versions, every report link and 4,000 cell comparisons against 8,000 original coverage rows. Both full runs contributed 36,000 trials. Acrobot QR went from 0 to 824 successes, Swimmer QR from 422 to 840 and Swimmer intrinsic from 376 to 667. No simulation reruns were required.
+
+## 2026-12-14 — TMC roadmap review copy
+
+Exported the previous planning response as `docs/validation/gymnasium/TMC_ROADMAP.docx`
+and `TMC_ROADMAP.pdf` for review. Source links refer to Stormtrooper paths.
+Verified nine Word sections, 14 tables, 45 equations and one diagram with
+python-docx. Rendered all 14 PDF pages with PyMuPDF. No code changes,
+tests or experiments. Implementation awaits roadmap approval.
