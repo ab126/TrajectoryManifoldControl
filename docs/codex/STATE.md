@@ -1,4 +1,33 @@
-# Current checkpoint — 2026-12-13
+# Current checkpoint — 2026-12-14
+
+## Intrinsic refinement and discrete Acrobot search
+
+- Completed the eight-worker Stormtrooper study under its 12-hour deadline
+  in 6m42s. Ran 120 development episodes and 1,450 fresh paired evaluation
+  episodes across 29 locked configurations. Verified 87,613 configured-budget
+  solves, three native swing-up replays, 156 numerical rows and no hard
+  violations or fallback. No 12-system benchmark launched in this task.
+- The 64-segment oracle Pendulum energy was 99.4–99.6% of the smooth
+  derivative integral. The learned decoder ratios were 92.5–93.2%.
+  Acrobot mesh energies kept growing under categorical rounding.
+- Pendulum intrinsic two-segment quadrature yielded 29/50 success at
+  13.1 ms median solve. Adaptive and 64 segments each yielded 15/50
+  at 35.4 ms and 159 ms. Oracle intrinsic at baseline horizon achieved
+  36/50 versus 16/50 learned with warm multistart. Scaling H80's candidate
+  budget did not recover the 1× performance. Default QR scored 50/50.
+- Acrobot native swing-ups took 64, 87 and 116 steps. Intrinsic ranked
+  each feasible plan in the bottom two of 37 with both learned and
+  oracle models. QR ranks varied from 9th to last. Categorical CEM
+  produced no held-out successes on either basis.
+- Verified 51 focused and compatibility tests, paired fresh seeds,
+  selection before evaluation, byte-identical report regeneration and
+  resume with no episode writes. Evidence is under
+  `saves/gymnasium-refinement-v1`. The optional experimental policies and
+  reproducibility guide leave the original controllers and checkpoints intact.
+- The next Acrobot development check is a task-progress and terminal
+  scoring comparison against the verified swing-up library. Use new
+  development seeds for any controller changes. There is no unresolved
+  execution blocker.
 
 ## Pendulum and Acrobot failure isolation
 

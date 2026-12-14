@@ -102,3 +102,6 @@ the locked selection. `REPORT.md` summarizes the paired contrasts and
 mechanism checks, and `FINDINGS.md` adds context, convergence, enduring
 settling and recommendations. The CSVs and figures are regenerated from
 episode files. Keep the output directory to retain reproducibility.
+
+See the [numerical refinement and discrete search follow-up](REFINEMENT.md)
+for the native swing-up ranking, mesh studies and fresh 50-seed evaluations.
