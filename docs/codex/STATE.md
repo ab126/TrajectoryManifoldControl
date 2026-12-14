@@ -29,6 +29,10 @@
   development seeds for any controller changes. There is no unresolved
   execution blocker.
 
+## Full v3 status verified
+
+The Dec 13 Stormtrooper run at revision 552fd206 produced all 36,000 episodes and 18,000 TMC traces in saves/gymnasium-extension-full-v3-all/full. Audited every trace's recorded settings against the frozen v3 JSON. All matched. Of those, 17,100 differ from the corresponding v2 planner. Pendulum QR used the same planner in both versions. The Dec 14 command resumed the existing output and regenerated reports. The files identify the original host and revision. The original launcher remains unknown. Use the existing v3 results for comparative analysis.
+
 ## Pendulum and Acrobot failure isolation
 
 - Completed the detached six-worker study on Stormtrooper under its
