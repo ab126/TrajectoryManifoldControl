@@ -29,6 +29,13 @@
   development seeds for any controller changes. There is no unresolved
   execution blocker.
 
+## Full Gymnasium v2 and v3 comparison delivered
+
+- Generated the 21-page PDF and Markdown report in `saves/gymnasium-full-v2-v3-comparison`. The report covers all ten plants, 72,000 episodes, coverage and solver comparisons, and the full plant and TMC settings JSON for both versions.
+- Verified all links, figure files and page counts. Matched all 4,000 coverage comparisons to 8,000 source rows. All 20 plant/version inputs validated and swapped inputs rejected.
+- Main gains were Acrobot QR (0 to 824/900) and both Swimmer losses. HumanoidStandup still had no confirmations and higher search latency. Reset banks differ by version, so changes are descriptive.
+- The generator and reproducibility notes are tracked. The full report is local under ignored `saves/`. No blockers or pending work for this report.
+
 ## Full v3 status verified
 
 The Dec 13 Stormtrooper run at revision 552fd206 produced all 36,000 episodes and 18,000 TMC traces in saves/gymnasium-extension-full-v3-all/full. Audited every trace's recorded settings against the frozen v3 JSON. All matched. Of those, 17,100 differ from the corresponding v2 planner. Pendulum QR used the same planner in both versions. The Dec 14 command resumed the existing output and regenerated reports. The files identify the original host and revision. The original launcher remains unknown. Use the existing v3 results for comparative analysis.

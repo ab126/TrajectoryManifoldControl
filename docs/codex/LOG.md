@@ -1160,3 +1160,7 @@ Ran gymnasium_study --status on the full v3 output and verified file times, coun
 ## 2026-12-14 — Audited actual full v3 planner settings
 
 Read the settings from all 18,000 v3 gzip diagnostics and compared them with the frozen per-plant JSON. All matched, as did the settings snapshots and state weights in the manifests. 17,100 traces differed from v2 settings. Pendulum QR retained its v2 settings in all 900 traces. Acrobot QR fit 0 at seed 840000 recorded H=25, 25 input blocks, action weight 0.001 and terminal factor 100, with a 25-step plan in the first solve. The first Acrobot manifest was created Dec 13 04:58 UTC and the completed report was regenerated Dec 14. The runner records host and revision without identifying the launcher. No changes to runner or benchmark data.
+
+## 2026-12-14 — Illustrated full v2 and v3 report
+
+Added `scripts/gymnasium_full_comparison.py` and `docs/validation/gymnasium/FULL_V3_RESULTS.md`. Generated the 21-page PDF, Markdown report, 21 PNGs, coverage comparison CSV, summary CSV and parameter appendices in `saves/gymnasium-full-v2-v3-comparison`. The generator checks version labels, trial identities, cell boundaries and training/validation seeds. Verified all 20 inputs, rejection of swapped versions, every report link and 4,000 cell comparisons against 8,000 original coverage rows. Both full runs contributed 36,000 trials. Acrobot QR went from 0 to 824 successes, Swimmer QR from 422 to 840 and Swimmer intrinsic from 376 to 667. No simulation reruns were required.

@@ -1,6 +1,6 @@
 # Full Gymnasium TMC run v3
 
-[Launch, resume and monitor v3](EXTENSION_LAUNCH.md#full-v3-launch).
+[Full results and report generation](FULL_V3_RESULTS.md) · [Launch, resume and monitor v3](EXTENSION_LAUNCH.md#full-v3-launch).
 
 The full run uses **ten plants, 36,000 episodes and 18,000 TMC diagnostic traces**. The two TMC losses, zero input and the plant comparator share each initial condition. Each cell of the 10×10 grid has three reset seeds crossed with three fitted models. Training and validation seeds follow v2. The new evaluation bank is 840000–840299 because the v2 outcomes informed these hypotheses. Compare v2 and v3 by coverage cell. Within v3 the four controllers are paired by seed and fit.
 
