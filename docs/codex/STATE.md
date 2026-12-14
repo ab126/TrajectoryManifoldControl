@@ -187,3 +187,29 @@ and `TMC_ROADMAP.pdf` for review. Source links refer to Stormtrooper paths.
 Verified nine Word sections, 14 tables, 45 equations and one diagram with
 python-docx. Rendered all 14 PDF pages with PyMuPDF. No code changes,
 tests or experiments. Implementation awaits roadmap approval.
+
+
+## Two-system fidelity phase complete
+
+- Stormtrooper completed 100 development, 24 selection, 850 locked
+  confirmation and 150 paired Acrobot feasibility follow-up episodes in
+  the persistent eight-worker, 12-hour allowance. The four frozen
+  checkpoints and separate reset banks verified. The primary study
+  finished in 10.4 minutes. Evidence is under `saves/gymnasium-fidelity-v1`.
+- Pendulum v3 QR reached 50/50 on both fits. Selected radial reached
+  48/50 and 30/50. Joint learned reached 7/50. Acrobot QR v3 reached
+  46/50 and 44/50 versus v2 0/50 on fit 0. Selected intrinsic reached
+  1/50 and 4/50. The speed guard removed 820 sampled excess-speed
+  solves; guarded and unguarded both reached 2/50 on a separate bank.
+- The linear and Part III exact-distance checks passed. In the extended
+  Pendulum probe 64-interval error reached 7.1%. Acrobot derivative
+  quadrature remained unresolved, and the proposed terminal design
+  failed sampled slack checks. Keep both systems' v3 QR baselines.
+- 55 targeted and compatibility tests passed. Resume reused all 987
+  primary records, re-created five byte-identical outputs, and reused all
+  150 speed-guard records. All four PDF pages rendered.
+- No expanded Optuna or benchmark launch. Twelve-system legacy RL
+  preflight passed with 24 proposals per objective and system. See
+  [findings](../validation/gymnasium/FIDELITY_FINDINGS.pdf) and
+  [commands and methodology](../validation/gymnasium/FIDELITY.md).
+  Next step is the user's review of the architecture and expansion gate.

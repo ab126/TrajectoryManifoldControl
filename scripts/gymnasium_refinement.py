@@ -62,7 +62,7 @@ def effective(cell, system):
     return replace(cfg, horizon=cell["horizon"], knots=cell["knots"], mesh=mesh, population=draws)
 
 
-def rollout(cell, system, seed):
+def rollout(cell, system, seed, *, policy_factory=None):
     name = cell["system"]
     task = TASKS[name]
     cfg = effective(cell, system)
@@ -79,7 +79,9 @@ def rollout(cell, system, seed):
         state = reset(name, env, seed).numpy()
         target, hold = task.control.reference(env.unwrapped, state)
         reference = task.reference(env, state)
-        policy = cls(model, task.control, task.weights, target, hold, env.action_space, cfg, objective, seed, **opts)
+        policy = (policy_factory(model, task.control, system.get("weights", task.weights), target, hold,
+                                 env.action_space, cfg, objective, seed) if policy_factory else
+                  cls(model, task.control, task.weights, target, hold, env.action_space, cfg, objective, seed, **opts))
         states, actions, goals, tracking = [state.tolist()], [], [], [task.tracking(state, reference)]
         terminated = truncated = failed = False
         hard_violation = None
