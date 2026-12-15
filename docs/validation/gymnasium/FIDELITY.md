@@ -1,5 +1,7 @@
 # Pendulum and Acrobot fidelity study
 
+See the [section 4 Pendulum follow-up](SMOOTH.md) for the six controlled ablations and new confirmation results.
+
 This study implements the approved two-system phase of the [TMC roadmap](TMC_ROADMAP.pdf). It uses the archived full-v3 frozen transition fits and the policy-search success rules. The ordinary Gymnasium runner retains its defaults. The [four-page findings PDF](FIDELITY_FINDINGS.pdf) summarizes the completed runs.
 
 ## Geometry and solver

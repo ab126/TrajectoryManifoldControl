@@ -1,13 +1,17 @@
 """Constrained nodal optimization with a fixed solve work allowance."""
 from dataclasses import dataclass
+import time
 import numpy as np
 import torch
 
 
-def anchored_metric(nodes, width, fixed_head, *, dtype=torch.float32):
+def anchored_metric(nodes, width, fixed_head, *, dtype=torch.float32, intervals=None):
     """Metric on free entries, in node-major order. The final node is fixed."""
     d = torch.eye(nodes + 1, dtype=dtype).diff(dim=0)[:, :-1]
-    s = torch.kron(nodes * (d.T @ d), torch.eye(width, dtype=dtype))
+    h = torch.full((nodes,), 1/nodes, dtype=dtype) if intervals is None else torch.as_tensor(intervals, dtype=dtype)
+    if h.shape != (nodes,) or not torch.isfinite(h).all() or (h <= 0).any():
+        raise ValueError("Expected one positive interval per segment")
+    s = torch.kron((d.T @ (d / h[:, None])).contiguous(), torch.eye(width, dtype=dtype))
     free = torch.ones(nodes, width, dtype=torch.bool)
     free[0, :fixed_head] = False
     free = free.flatten()
@@ -60,7 +64,19 @@ class Solution:
     initial: float
 
 
-def minimize(cost, start, low, high, *, effort, metric=None, method="projected"):
+def banded_solver(metric):
+    """Factor the lower band once for all steps of a CPU solve."""
+    from scipy.linalg import cholesky_banded, cho_solve_banded
+
+    rows, cols = metric.tril().nonzero(as_tuple=True)
+    offsets = rows - cols
+    band = metric.new_zeros((int(offsets.max()) + 1, len(metric)))
+    band[offsets, cols] = metric[rows, cols]
+    factor = cholesky_banded(band.numpy(), lower=True)
+    return lambda rhs: torch.from_numpy(cho_solve_banded((factor, True), rhs.numpy()))
+
+
+def minimize(cost, start, low, high, *, effort, metric=None, method="projected", deadline=None):
     """Use the same charged value/gradient budget across local variants."""
     if method == "lbfgsb":
         from scipy.optimize import minimize as scipy_minimize
@@ -96,12 +112,12 @@ def minimize(cost, start, low, high, *, effort, metric=None, method="projected")
         return Solution(point, value, calls, calls, stat, 0., initial)
 
     point = start.clamp(low, high)
-    transform = torch.linalg.cholesky(metric) if metric is not None else None
+    transform = banded_solver(metric) if metric is not None else None
     colors = parity_masks(metric) if metric is not None else None
     calls, gradients, residual = 0, 0, 0.
     initial = best = None
     stat, step = float("inf"), .1
-    while calls < effort:
+    while calls < effort and (not calls or deadline is None or time.perf_counter() < deadline):
         with torch.enable_grad():
             z = point.detach().requires_grad_()
             val = cost(z[None])[0]
@@ -115,7 +131,7 @@ def minimize(cost, start, low, high, *, effort, metric=None, method="projected")
         if not np.isfinite(value) or not grad.isfinite().all():
             break
         best = (point, value)
-        direction = grad if transform is None else torch.cholesky_solve(grad[:, None], transform)[:, 0]
+        direction = grad if transform is None else transform(grad)
         trial, err = metric_projection(point - direction, metric, low, high, colors=colors)
         residual = max(residual, err)
         delta = trial - point
@@ -123,7 +139,7 @@ def minimize(cost, start, low, high, *, effort, metric=None, method="projected")
         if stat < 1e-5:
             break
         accepted = False
-        while calls < effort:
+        while calls < effort and (not calls or deadline is None or time.perf_counter() < deadline):
             trial, err = metric_projection(point - step * direction, metric, low, high, colors=colors)
             residual = max(residual, err)
             with torch.no_grad():

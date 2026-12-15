@@ -1,4 +1,22 @@
-# Current checkpoint — 2026-12-14
+# Current checkpoint — 2026-12-15
+
+## 2026-12-15 — Roadmap section 4 on Pendulum
+
+Audited the roadmap and implemented all six opt-in comparisons. See
+[results, limitations and commands](../validation/gymnasium/SMOOTH.md).
+The frozen models and default controllers remain unchanged. The local
+archive under saves/smooth-dev1 contains 88 development, 12 selection
+and 300 paired confirmation episodes. Resume reused all 400 records.
+The quadratic controller reached 50/50 on both fits, radial reached
+45/50 and 26/50, and joint projected gradient reached 8/50 on fit 0.
+All 58 Gymnasium tests passed. No execution blocker remains.
+
+The numerical gate remains open. The anchored metric improved all 18
+sampled condition numbers. Learned speed excess, negative terminal slack
+and mesh error still preclude certification. Compare bounded quasi-Newton
+and projected gradient on common paths with finer independent quadrature
+before tuning. No expanded campaign launched. Code, tables and notes
+are included together. Raw episodes remain local.
 
 ## Intrinsic refinement and discrete Acrobot search
 

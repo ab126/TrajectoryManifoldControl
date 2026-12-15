@@ -106,3 +106,16 @@ def short_target(head, target, acrobot):
 
 def chart_scale(head, acrobot):
     return head.new_tensor([math.pi, math.pi, 4*math.pi, 9*math.pi] if acrobot else [math.pi, 8.])
+
+
+class AmbientAnchor(nn.Module):
+    """Subtract the frozen residual without projecting onto the circle."""
+    def __init__(self, transition, target):
+        super().__init__()
+        self.transition = transition
+        self.x_dim, self.u_dim = transition.x_dim, transition.u_dim
+        with torch.no_grad():
+            self.register_buffer("residual", transition(target, target.new_zeros(1)) - target)
+
+    def forward(self, x, u):
+        return self.transition(x, u) - self.residual

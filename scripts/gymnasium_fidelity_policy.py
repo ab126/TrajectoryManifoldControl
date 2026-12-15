@@ -7,7 +7,7 @@ import torch
 
 from scripts.gymnasium_isolation import ObservedTMC
 from scripts.gymnasium_isolation_dynamics import physical_step
-from src.tmc_coordinates import (AnchoredTransition, FeedbackDecoder, TorqueInterpolation,
+from src.tmc_coordinates import (AmbientAnchor, AnchoredTransition, FeedbackDecoder, TorqueInterpolation,
                                  chart, chart_scale, embed, feedback_gain, short_target)
 from src.tmc_geometry import path_energy, subdivide
 from src.tmc_variational import anchored_metric, minimize
@@ -19,7 +19,8 @@ class JointPathSolver(ObservedTMC):
         self.acrobot = options["system"] == "acrobot"
         self.oracle = hasattr(model, "rollout")
         if options.get("anchor"):
-            model = AnchoredTransition(model, torch.as_tensor(target, dtype=torch.float32))
+            wrapper = AmbientAnchor if options["anchor"] == "ambient" else AnchoredTransition
+            model = wrapper(model, torch.as_tensor(target, dtype=torch.float32))
         if options.get("interpolate"):
             model = TorqueInterpolation(model)
         super().__init__(model, control, weights, target, hold, box, cfg, objective, seed, optimizer="joint")
@@ -32,6 +33,9 @@ class JointPathSolver(ObservedTMC):
             with torch.enable_grad():
                 gain = feedback_gain(self.step, self.target, [weights[1], weights[2]], cfg.action_weight)
             self.feedback = FeedbackDecoder(self.step, gain)
+        if options.get("start"):
+            from scripts.gymnasium_smooth_starts import local_model
+            self.local_model = local_model(self, weights)
         self.mesh = options.get("nodes", 2)
         self.samples = options.get("subdivision", 2)
         self.effort = options.get("effort", 10)
@@ -131,6 +135,10 @@ class JointPathSolver(ObservedTMC):
         cost = lambda x: self.cost(head, tail, x)
         if self.acrobot:
             winner, value, info = self.categorical(cost, warm, lo, hi)
+        elif self.options.get("start"):
+            from scripts.gymnasium_smooth_starts import search, starts
+            seeds = starts(self, head, tail, initial, lo, hi)
+            winner, value, info = search(self, cost, seeds, lo, hi, started)
         else:
             seeds = [warm]
             if self.options.get("warm"):
@@ -156,5 +164,10 @@ class JointPathSolver(ObservedTMC):
                     warm=info["initial"], model_speed_excess=violation,
                     node_rollouts=(self.mesh*self.samples+1)*info["evaluations"],
                     transitions=(self.mesh*self.samples+1)*self.config.horizon*info["evaluations"])
+        if self.options.get("smooth"):
+            info.update(circle_error=float((states[..., :2].norm(dim=-1)-1).abs().max()),
+                        gain_per_second=(info["initial"]-value)/info["seconds"],
+                        gain_per_transition=(info["initial"]-value)/info["transitions"],
+                        path=nodes.tolist())
         self.solves.append(info)
         return plan, value
