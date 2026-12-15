@@ -225,3 +225,9 @@ v3 fit-0 checkpoint hashes match. Standard full planner defaults differ
 from archived v3 settings. See the [illustrated report](../validation/gymnasium/POLICY_SEARCH_RESULTS.pdf)
 and scripts/gymnasium_policy_comparison.py. The requested reuse audit
 resolved the v4 condition. No additional campaign is pending.
+
+## 2026-12-15 — Abbreviations in documentation
+
+Added docs/style.md and linked it from AGENTS.md. Define abbreviations at
+first use and explain notation in standalone figures. Added the TPE
+definition to the policy-search guide and report.

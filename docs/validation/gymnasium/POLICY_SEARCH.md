@@ -1,4 +1,4 @@
-# Rollout policy search for Gymnasium TMC
+# Rollout policy search for Gymnasium trajectory manifold control (TMC)
 
 [December 15 full search results and v3 settings comparison](POLICY_SEARCH_RESULTS.pdf) cover all 12 plants. The full search used standard planner defaults with frozen fit-0 models. Rebuild this campaign-specific report from the saved runs with `saves/gymnasium-cu126/bin/python -m scripts.gymnasium_policy_comparison`.
 
@@ -196,7 +196,11 @@ objective using `tmc_quadratic` and `tmc_intrinsic` keys.
 
 ## Adaptive pilot with Optuna
 
-The optional TPE launcher reuses compatible random tuning rows as complete
+Optuna uses the Tree-structured Parzen Estimator (TPE) to propose controller
+settings. The sampler models settings from better-scoring and worse-scoring
+trials separately and favors proposals that look more like the better group.
+
+The adaptive launcher reuses compatible random tuning rows as complete
 Optuna observations. It reads no random validation or test rows. It checks
 the baseline's source hashes, dependency versions, checkpoint hashes and
 effective settings before reuse. For each objective, 50 additional proposals

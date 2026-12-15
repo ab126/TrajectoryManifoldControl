@@ -39,3 +39,7 @@ Maintain repository-level continuity across Codex sessions.
 - Do not claim a task or test succeeded without verification.
 - When multiple agents work concurrently, avoid conflicting
   edits to shared checkpoint documents.
+
+## Documentation
+
+Follow [the documentation style guide](docs/style.md) when writing or revising repository documents.

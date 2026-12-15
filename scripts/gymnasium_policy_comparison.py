@@ -84,7 +84,7 @@ def audit():
 
 def page(title, subtitle, number):
     fig = plt.figure(figsize=(10, 11.7))
-    fig.text(.065,.952,"TMC    /    GYMNASIUM                                      EPISODE POLICY SEARCH    •    15 DEC 2026",
+    fig.text(.065,.952,"TRAJECTORY MANIFOLD CONTROL    /    GYMNASIUM                                      EPISODE POLICY SEARCH    •    15 DEC 2026",
              color=TEAL, size=10, weight="bold")
     fig.text(.065,.898,title,color=NAVY,size=23,weight="bold")
     fig.text(.065,.866,subtitle,color=NAVY,size=11)
@@ -129,7 +129,7 @@ def main():
             values = [sum(hits(obj,n,a) for n in names) for a in ARMS]
             bars = ax.bar(range(5),values,color=COLORS)
             ax.bar_label(bars,padding=3)
-            ax.set(ylim=(0,120),xticks=range(5),xticklabels=["Base","RG","RL","TG","TL"],title=("QR","Intrinsic")[i])
+            ax.set(ylim=(0,120),xticks=range(5),xticklabels=["Base","RG","RL","TG","TL"],title=("Quadratic chord (QR)","Intrinsic")[i])
             ax.spines[["top","right"]].set_visible(False)
             ax.set_ylabel("Successful episodes")
         grid(fig,[.065,.38,.87,.17],["Policy","QR hits","QR time / cap","QR error","Intrinsic hits","Time / cap","Error"],
@@ -141,6 +141,8 @@ def main():
                   "Local TPE raised QR success from 89 to 98. All nine extra hits came from Swimmer. Intrinsic rose from 73 to 79, with three extra hits each on Mountain Car and Swimmer. Local random search tied TPE on QR and finished two hits behind on intrinsic.")
         paragraph(fig,.215,"What the comparison measures",
                   "RG and RL use random proposals. TG and TL use the combined random and TPE pool. G means a shared global choice and L means a local choice for each system. The adaptive runner reselected both pools on the same fresh validation bank. Each comparison uses the same 30 test resets within a system.")
+        paragraph(fig,.102,"Tree-structured Parzen Estimator (TPE)",
+                  "Optuna proposes new settings using models of settings from better-scoring and worse-scoring trials.")
         save(pdf,fig)
         fig = page("What the runners reused", "The random run took about 10 minutes. Adaptive tuning and confirmation took another 8 minutes.",2)
         grid(fig,[.065,.71,.87,.11],["Run","Tuning","Validation","Test","New episodes","Reused tuning"],
