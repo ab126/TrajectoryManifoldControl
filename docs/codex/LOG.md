@@ -1204,3 +1204,15 @@ tests or experiments. Implementation awaits roadmap approval.
 - [Fidelity guide](../validation/gymnasium/FIDELITY.md) includes launch,
   verification and legacy full RL commands. The full 12-system preflight
   passed. Optuna expansion and the benchmark remain at the review gate.
+
+## 2026-12-15 — Full policy-search runners audited
+
+The user-launched full random and TPE runs at 2be10199 completed on
+Stormtrooper. Verified 9,402 random and 7,604 adaptive episode files,
+2,240 intentional tuning reuses, independent test banks, selection timing,
+paired resets and 120 adaptive summary rows. Local TPE changed QR success
+from 89 to 98 and intrinsic from 73 to 79 out of 360 each. Ten archived
+v3 fit-0 checkpoint hashes match. Standard full planner defaults differ
+from archived v3 settings. See the [illustrated report](../validation/gymnasium/POLICY_SEARCH_RESULTS.pdf)
+and scripts/gymnasium_policy_comparison.py. The requested reuse audit
+resolved the v4 condition. No additional campaign is pending.

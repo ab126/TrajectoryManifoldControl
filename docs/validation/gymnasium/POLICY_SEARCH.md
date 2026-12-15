@@ -1,5 +1,7 @@
 # Rollout policy search for Gymnasium TMC
 
+[December 15 full search results and v3 settings comparison](POLICY_SEARCH_RESULTS.pdf) cover all 12 plants. The full search used standard planner defaults with frozen fit-0 models. Rebuild this campaign-specific report from the saved runs with `saves/gymnasium-cu126/bin/python -m scripts.gymnasium_policy_comparison`.
+
 The episode search evaluates controller settings on the native Gymnasium
 plant. Each system uses its frozen `fit-0` checkpoint and the controller
 defaults in `gymnasium_tmc_settings.json`. The same protocol runs separately
